@@ -1,0 +1,5 @@
+snowflake-snowpark-python 1.59.0
+BOOT-TL 2.5 2
+TENT-R2 4.5 2
+STAKE-AL 5.0 1
+needs attention: ['BOOT-TL']

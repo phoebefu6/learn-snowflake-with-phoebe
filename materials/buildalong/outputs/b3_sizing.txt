@@ -1,0 +1,8 @@
+XS   runtime  5786 s  credits   1.624
+S    runtime  3045 s  credits   1.725  runtime x0.53, credits x1.06 vs the size below
+M    runtime  1669 s  credits   1.921  runtime x0.55, credits x1.11 vs the size below
+L    runtime   983 s  credits   2.318  runtime x0.59, credits x1.21 vs the size below
+XL   runtime   639 s  credits   3.107  runtime x0.65, credits x1.34 vs the size below
+2XL  runtime   466 s  credits   4.676  runtime x0.73, credits x1.51 vs the size below
+3XL  runtime   382 s  credits   7.858  runtime x0.82, credits x1.68 vs the size below
+4XL  runtime   337 s  credits  14.116  runtime x0.88, credits x1.80 vs the size below

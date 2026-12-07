@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Builder session 3 of 8. Read a query profile, see pruning in partitions scanned against partitions total, learn which of three places an answer comes from, then run one query on X-Small, Small and Medium warehouses with the result cache off and compare it with the course's sizing sweep for Quillbank's constructed nightly batch.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Sizing and the query profile - learn snowflake with phoebe">
+<meta property="og:description" content="Builder session 3 of 8. On the constructed nightly batch, X-Small takes 5,786 seconds for 1.624 credits and 4X-Large takes 337 seconds for 14.116. Bigger is cheaper only while the work parallelises.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/courses/b3-sizing-and-the-query-profile.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Sizing and the query profile - learn snowflake with phoebe">
+<meta name="twitter:description" content="Builder session 3 of 8. The query profile, pruning, three caches and a sizing experiment you can defend.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Builder session 3 · Sizing and the query profile - learn snowflake with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=1">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-snowflake-with-phoebe</a> / Builder session 3 of 8</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Snowflake with Phoebe · Builder track · Session 3 of 8</div>
+    <h1>Sizing and the <span class="accent">query profile</span></h1>
+    <p class="sub">"Make it bigger" is the most expensive sentence in a data team. Tonight you replace it with evidence. You read a query profile to see what a query actually did, learn the three places an answer can come from so you never time the cache by mistake, and run one query on three warehouse sizes with the cache switched off. Then you set your three numbers beside the course's sizing sweep for Quillbank Outfitters' constructed nightly batch, where X-Small is slowest and cheapest and 4X-Large is fastest and nearly nine times the price.</p>
+    <div class="chip-row">
+      <span class="chip level">🟡 Core</span>
+      <span class="chip audience">Data engineers, analysts, platform builders</span>
+      <span class="chip audience">Trial account, a browser, Python 3.11</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · The profile, the caches, the sweep</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: one query, three sizes</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Quillbank now has tables loaded in session 2. The next question every team meets is speed, and the usual answer is a bigger warehouse. Each size up doubles the credits per hour, so a bigger warehouse is only cheaper if the query finishes in less than half the time, and most queries do not do that for ever. Tonight measures it. Everything that needs Snowflake is shown, with "expected, your numbers will differ" boxes for the replies, because these pages were written without logging in. The sizing sweep at the end really ran, computed by the course's credits engine on a constructed workload. Snowflake's facts were read at docs.snowflake.com on 7 December 2026.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="sf-budget">
+      <span class="sf-budget-k">Credit budget for this session · computed by the course's credits engine</span>
+      <span class="sf-budget-n">about 0.489 credits</span>
+      <p>One 240-second query run once each on an X-Small, a Small and a Medium warehouse (SIZE_XS 0.229, SIZE_S 0.107 and SIZE_M 0.153 credits) with the result cache off, plus 15 small queries, all with auto-suspend at 60 seconds, at first-generation (Gen1) rates: about 1.47 USD at the Enterprise on-demand price of 3.00 USD per credit in AWS US East. At Gen2 rates, 1.35 times as much on AWS: about 0.660 credits. The workload is constructed; your own query will run for its own time. Re-verify prices before delivery.</p>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> Three numbers you measured yourself, one query's elapsed time on X-Small, Small and Medium with the cache off, turned into credits; the habit of opening the query profile before resizing anything; and one sentence for the next sizing argument: on Quillbank's constructed nightly batch, Medium is about 3.5 times faster than X-Small for 18% more credits, and 4X-Large saves 45 seconds over 3X-Large for 6.258 more credits (ratios and differences derived from the sweep).</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers reading the query profile and pruning</span>
+      <h2>What the query actually did</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Every query in Snowsight has a profile. "The query execution plan is composed of operator nodes, which represent rowset operators": a table scan at the bottom, then filters, joins and aggregates, up to the result. Read it before you resize anything, because most slow queries are slow for a reason a bigger warehouse does not fix. The first number to read sits on the table scan: how many micro-partitions the query read, against how many the table has.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 342" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A query profile drawn as a tree of operators, data flowing upward: TableScan at the bottom, then Filter, Aggregate and Result. Beside the TableScan, its statistics with illustrative numbers: partitions scanned, the micro-partitions this query read, against partitions total, every micro-partition in the table. A bar shows scanned as a small fraction of total, highlighted, which means pruning is efficient. Above, the Most Expensive Nodes pane lists nodes that took 1 percent or more of execution time, and bytes spilled to local storage means memory ran out.">
+        <defs>
+          <filter id="b3aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="89" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b3aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b3aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b3aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b3aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b3aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b3aW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .b3aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="b3aH" x="40" y="26">READ THE PROFILE BOTTOM UP: WHAT DID THE SCAN TOUCH?</text>
+
+        <g filter="url(#b3aSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="60" y="44" width="200" height="40" rx="8" transform="rotate(-0.8 160 64)" fill="#11567F" stroke="#11567F"/>
+          <path d="M160 108 L160 88" marker-end="url(#b3aAr)"/>
+          <rect x="60" y="110" width="200" height="40" rx="8" transform="rotate(0.7 160 130)" fill="#FFFFFF"/>
+          <path d="M160 174 L160 154" marker-end="url(#b3aAr)"/>
+          <rect x="60" y="176" width="200" height="40" rx="8" transform="rotate(-0.6 160 196)" fill="#FFFFFF"/>
+          <path d="M160 240 L160 220" marker-end="url(#b3aAr)"/>
+          <rect x="60" y="242" width="200" height="50" rx="8" transform="rotate(0.8 160 267)" fill="#DDF3FC"/>
+          <path d="M264 267 L326 267"/>
+          <rect x="330" y="44" width="510" height="84" rx="10" transform="rotate(0.3 585 86)" fill="#EAF7FD"/>
+          <rect x="330" y="150" width="510" height="150" rx="10" transform="rotate(-0.3 585 225)" fill="#FFFFFF"/>
+          <rect x="350" y="224" width="470" height="24" rx="5" fill="url(#b3aHc)"/>
+          <rect x="352" y="226" width="56" height="20" rx="4" fill="#FF9F36"/>
+        </g>
+
+        <text class="b3aW" x="76" y="69">Result</text>
+        <text class="b3aL" x="76" y="135">Aggregate</text>
+        <text class="b3aL" x="76" y="201">Filter</text>
+        <text class="b3aL" x="76" y="264">TableScan</text>
+        <text class="b3aS" x="76" y="282">ORDERS</text>
+        <text class="b3aL" x="346" y="70">Most Expensive Nodes</text>
+        <text class="b3aS" x="346" y="90">lists every node that took 1% or longer of the query's execution time</text>
+        <text class="b3aS" x="346" y="110">Bytes spilled to local storage: intermediate results did not fit in memory</text>
+        <text class="b3aL" x="346" y="176">TableScan statistics (illustrative)</text>
+        <text class="b3aS" x="346" y="196">Partitions scanned: the micro-partitions this query read</text>
+        <text class="b3aS" x="346" y="212">Partitions total: every micro-partition in the table</text>
+        <text class="b3aS" x="346" y="270">scanned is a small fraction of total: pruning is efficient</text>
+        <text class="b3aS" x="346" y="288">scanned close to total: the filter could not skip anything</text>
+        <text class="b3aN" x="40" y="330">The bar is a sketch, not a reading: open your own profile in the build-along and read the two numbers.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange sliver is the number to look for: a small share of the table read</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>Partitions scanned against total<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Every table is stored in micro-partitions, and "Each micro-partition contains between 50 MB and 500 MB of uncompressed data." Snowflake keeps metadata on the values inside each one, which "enables precise pruning of columns in micro-partitions": a filter that cannot match a partition's range lets the scan skip it without reading it. The profile shows the result as two numbers on the TableScan node. "Partitions total" is the "total number of partitions in a given table", and the Query Profile page gives the rule in one line: "If the former is a small fraction of the latter, pruning is efficient."</p>
+        <p>Two other readings on the same page change what you do next. The Most Expensive Nodes pane "lists all nodes that lasted for 1% or longer of the total execution time of the query", so you know where the time went. And "Bytes spilled to local storage" means intermediate results "do not fit in memory", which is the one symptom where a bigger warehouse, with more memory per query, is a direct fix. A scan that reads every partition is not; a better filter or a clustering key is.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Clustering and search optimization<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Pruning works when rows with similar values sit in the same partitions. Snowflake measures that with clustering depth, and "The smaller the average depth, the better clustered the table is with regards to the specified columns." If a large table is queried by date but loaded out of date order, a clustering key on the date column asks Snowflake to keep it tidy. That work is not free: "Automatic Clustering consumes Snowflake credits, but does not require you to provide a virtual warehouse", and "Snowflake uses serverless compute resources to cluster a table for the first time." It is a serverless line on the bill, so a resource monitor will not see it.</p>
+        <p>Search optimization solves a different problem: the point lookup, where "A point lookup query returns only one or a small number of distinct rows", such as one order by its id in a billion-row table. "This feature requires Enterprise Edition (or higher)", and "there is a cost for the storage and compute resources of maintenance." Both features are decisions to pay continuously for faster reads. Measure the reads you would speed up before you switch either on.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The dashboard that read the whole table to show one week.</strong> A weekly sales tile filters a large events table on a date, and it gets slower every month. The profile shows partitions scanned almost equal to partitions total: the table was loaded in an order unrelated to the date, so every partition holds every week and nothing can be skipped. The team had been about to size the warehouse up; the fix was the load order. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers the caches</span>
+      <h2>Three places an answer can come from</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">The second time you run a query it is often much faster, and the reason decides whether your measurement means anything. Snowflake can answer from a stored result without touching a warehouse, from data the running warehouse already holds locally, or from remote storage. A sizing experiment that forgets the first two measures the cache, not the warehouse.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 232" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A query checks three places in order. First the result cache, highlighted: no warehouse needed, expires after 24 hours, can be kept up to 31 days, needs the exact same query and unchanged data. On a miss, the warehouse cache: data local to the running warehouse, dropped when the warehouse suspends. On a miss again, remote storage holding every micro-partition.">
+        <defs>
+          <filter id="b3bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="97" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b3bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b3bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b3bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b3bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b3bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b3bA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .b3bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="b3bH" x="40" y="26">CHECKED IN ORDER: THE FIRST HIT ANSWERS</text>
+
+        <g filter="url(#b3bSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="56" width="140" height="130" rx="10" transform="rotate(-0.8 110 121)" fill="#EAF7FD"/>
+          <path d="M184 121 L216 121" marker-end="url(#b3bAr)"/>
+          <rect x="220" y="56" width="200" height="130" rx="10" transform="rotate(0.6 320 121)" fill="#FF9F36"/>
+          <path d="M424 121 L466 121" marker-end="url(#b3bAr)"/>
+          <rect x="470" y="56" width="180" height="130" rx="10" transform="rotate(-0.6 560 121)" fill="#DDF3FC"/>
+          <path d="M654 121 L696 121" marker-end="url(#b3bAr)"/>
+          <rect x="700" y="56" width="140" height="130" rx="10" transform="rotate(0.7 770 121)" fill="url(#b3bHc)"/>
+          <rect x="712" y="80" width="116" height="82" rx="7" fill="#FFFFFF"/>
+        </g>
+
+        <text class="b3bL" x="54" y="82">A query</text>
+        <text class="b3bS" x="54" y="102">the same text</text>
+        <text class="b3bS" x="54" y="118">as an earlier one</text>
+        <text class="b3bS" x="54" y="134">or a new one</text>
+        <text class="b3bL" x="234" y="82">Result cache</text>
+        <text class="b3bA" x="234" y="100">no warehouse needed</text>
+        <text class="b3bA" x="234" y="116">expires after 24 hours</text>
+        <text class="b3bA" x="234" y="132">kept up to 31 days</text>
+        <text class="b3bA" x="234" y="148">exactly the same query</text>
+        <text class="b3bA" x="234" y="164">data unchanged</text>
+        <text class="b3bA" x="430" y="110">miss</text>
+        <text class="b3bL" x="484" y="82">Warehouse cache</text>
+        <text class="b3bS" x="484" y="100">data the running</text>
+        <text class="b3bS" x="484" y="116">warehouse holds</text>
+        <text class="b3bS" x="484" y="132">dropped when the</text>
+        <text class="b3bS" x="484" y="148">warehouse suspends</text>
+        <text class="b3bA" x="660" y="110">miss</text>
+        <text class="b3bL" x="722" y="104">Remote</text>
+        <text class="b3bL" x="722" y="120">storage</text>
+        <text class="b3bS" x="722" y="140">every micro-</text>
+        <text class="b3bS" x="722" y="154">partition</text>
+        <text class="b3bN" x="40" y="218">USE_CACHED_RESULT = FALSE switches the orange box off, so a timing measures the warehouse, not the cache.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange box answers without a warehouse at all, which is why it ruins naive benchmarks</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Three places an answer can come from<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p><strong>The result cache.</strong> Snowflake keeps query results, and "For persisted query results of all sizes, the cache expires after 24 hours." Each reuse can extend it, "up to a maximum of 31 days from the date and time that the query was first executed." Two of the conditions for reuse: "The new query matches the previously executed query exactly." and "The table data contributing to the query result has not changed." The page adds a caution worth repeating: "Meeting all these conditions does not guarantee that Snowflake reuses the query results." A reused result needs no running warehouse.</p>
+        <p><strong>The warehouse cache.</strong> A running warehouse keeps data it has read, and "This cache is dropped when the warehouse is suspended, which might result in slower initial performance for some queries after the warehouse is resumed."</p>
+        <p><strong>Remote storage.</strong> Everything else is read from the micro-partitions in storage, which is the cold case a fair benchmark wants to measure. For an honest timing, switch the result cache off for your session with <code>ALTER SESSION SET USE_CACHED_RESULT = FALSE</code>, and either resume a freshly suspended warehouse or accept that the second run on the same warehouse may be warmer than the first.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>The auto-suspend trade-off<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Session 1 set auto-suspend to 60 seconds to save credits, and the warehouse cache is the price. Snowflake names the trade-off directly: "consider the trade-off between saving credits by suspending a warehouse versus maintaining the cache of data from previous queries." For a learner running a statement every few minutes, the credits win. For a dashboard warehouse hit every few seconds all morning, a longer setting can keep the cache warm and cost little, because the warehouse would rarely be idle anyway. Leader session 2, <a href="a2-warehouses-and-the-credit-bill.html">Warehouses and the credit bill</a>, prices the whole constructed Quillbank day both ways: 16.972 credits with the SQL default of 600 seconds, 13.073 with 60.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The benchmark that measured the cache.</strong> An engineer tests a new warehouse size by running a heavy query, then running it again "to be sure". The second run is near-instant, and the report says the new size is many times faster. The second run never touched the warehouse: the result came from the result cache. Rerun with the cache off and the gain shrank to what the size actually bought. The story is constructed.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers sizing experiments</span>
+      <h2>Bigger is cheaper only while the work parallelises</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Each size up doubles the credits per hour. If the runtime halves too, the cost stays flat and you get the answer sooner; if it drops by less than half, you pay more for the speed. The course's credits engine ran Quillbank's constructed nightly batch, 12 dependent steps, alone on every size from X-Small to 4X-Large. The runtime model is modelled, not measured: each step has a serial share that no size speeds up and a parallel share that halves with each size. The shape it produces is the shape to look for in your own measurements.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 322" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The size sweep for the constructed nightly batch, two lines. Seconds fall from 5786 on X-Small to 3045 on Small, 1669 on Medium, 983 on Large, 639 on X-Large, 466 on 2X-Large, 382 on 3X-Large and 337 on 4X-Large. Credits rise from 1.624 to 1.725, 1.921, 2.318, 3.107, 4.676, 7.858 and 14.116. The knee, highlighted at Large, is our reading of where each size up starts to buy little time for many credits.">
+        <defs>
+          <filter id="b3cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="101" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b3cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b3cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b3cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b3cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b3cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b3cB { font: 800 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #8A4500; }
+          .b3cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="b3cH" x="40" y="26">THE CONSTRUCTED NIGHTLY BATCH ON EIGHT SIZES: SECONDS FALL, CREDITS RISE</text>
+
+        <g filter="url(#b3cSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M110 50 L110 230 L780 230 L780 50" stroke="#B9C9D3"/>
+          <polyline points="140,66 228,144 316,183 404,202 492,212 580,217 668,219 756,221" stroke="#11567F" stroke-width="2.5"/>
+          <polyline points="140,212 228,210 316,208 404,204 492,195 580,177 668,141 756,70" stroke="#8A4500" stroke-width="2.5" stroke-dasharray="7 5"/>
+          <path d="M330 62 L360 62" stroke="#11567F" stroke-width="2.5"/>
+          <path d="M330 84 L360 84" stroke="#8A4500" stroke-width="2.5" stroke-dasharray="7 5"/>
+          <circle cx="404" cy="203" r="8" fill="#FF9F36"/>
+          <rect x="376" y="236" width="56" height="56" rx="8" fill="#FF9F36"/>
+        </g>
+
+        <text class="b3cS" x="100" y="58" text-anchor="end">6000 s</text>
+        <text class="b3cS" x="100" y="232" text-anchor="end">0</text>
+        <text class="b3cS" x="788" y="58">15 credits</text>
+        <text class="b3cS" x="788" y="232">0</text>
+        <text class="b3cL" x="368" y="66">seconds (left axis)</text>
+        <text class="b3cL" x="368" y="88">credits (right axis)</text>
+        <text class="b3cB" x="420" y="170">the knee, our reading</text>
+        <text class="b3cS" x="40" y="250">size</text>
+        <text class="b3cS" x="40" y="268">seconds</text>
+        <text class="b3cS" x="40" y="286">credits</text>
+        <text class="b3cL" x="140" y="250" text-anchor="middle">XS</text>
+        <text class="b3cS" x="140" y="268" text-anchor="middle">5786</text>
+        <text class="b3cS" x="140" y="286" text-anchor="middle">1.624</text>
+        <text class="b3cL" x="228" y="250" text-anchor="middle">S</text>
+        <text class="b3cS" x="228" y="268" text-anchor="middle">3045</text>
+        <text class="b3cS" x="228" y="286" text-anchor="middle">1.725</text>
+        <text class="b3cL" x="316" y="250" text-anchor="middle">M</text>
+        <text class="b3cS" x="316" y="268" text-anchor="middle">1669</text>
+        <text class="b3cS" x="316" y="286" text-anchor="middle">1.921</text>
+        <text class="b3cL" x="404" y="250" text-anchor="middle">L</text>
+        <text class="b3cL" x="404" y="268" text-anchor="middle">983</text>
+        <text class="b3cL" x="404" y="286" text-anchor="middle">2.318</text>
+        <text class="b3cL" x="492" y="250" text-anchor="middle">XL</text>
+        <text class="b3cS" x="492" y="268" text-anchor="middle">639</text>
+        <text class="b3cS" x="492" y="286" text-anchor="middle">3.107</text>
+        <text class="b3cL" x="580" y="250" text-anchor="middle">2XL</text>
+        <text class="b3cS" x="580" y="268" text-anchor="middle">466</text>
+        <text class="b3cS" x="580" y="286" text-anchor="middle">4.676</text>
+        <text class="b3cL" x="668" y="250" text-anchor="middle">3XL</text>
+        <text class="b3cS" x="668" y="268" text-anchor="middle">382</text>
+        <text class="b3cS" x="668" y="286" text-anchor="middle">7.858</text>
+        <text class="b3cL" x="756" y="250" text-anchor="middle">4XL</text>
+        <text class="b3cS" x="756" y="268" text-anchor="middle">337</text>
+        <text class="b3cS" x="756" y="286" text-anchor="middle">14.116</text>
+        <text class="b3cN" x="40" y="310">Constructed batch alone, auto-suspend 60, Gen1; runtimes modelled; computed by the credits engine.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - past the orange knee each size up buys little time for many credits</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Bigger is cheaper only while the work parallelises<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Read the sweep as two columns. From X-Small to Small the runtime falls to 0.53 of what it was while the credits rise only 1.06 times: nearly half the time for 6% more money. By 3X-Large to 4X-Large the runtime falls only to 0.88 while the credits rise 1.80 times. In between sits the knee, which is a judgement, not a number Snowflake publishes: ours is around Large, where the batch takes 983 seconds for 2.318 credits. The cheapest size for this batch is X-Small at 1.624 credits, and it is also the slowest, at 5,786 seconds. Which one is right depends on the deadline, not on the warehouse.</p>
+        <p>Snowflake's own advice points the same way. For sizing tests, use queries "that you know will typically complete within 5 to 10 minutes (or less)", so the experiment is cheap and repeatable. And keep sizing for what it fixes: "warehouse resizing is not intended for handling concurrency issues". Resizing makes one query faster; many people waiting at once is a queue, and that is what multi-cluster warehouses are for. The bench in builder session 8 runs this same sweep live: <a href="b8-the-credits-and-roles-bench.html#bench">the credits and roles bench</a>.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Gen2 in the experiment<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The Gen2 page says "Gen2 is built on top of faster underlying hardware and intelligent software optimizations, such as enhancements to delete, update, and merge operations, and table scan operations." It also says that "When you create a new Gen2 standard warehouse, Snowflake enables the Query Acceleration Service (QAS) by default." The Service Consumption Table bills Gen2 at 1.35 times the Gen1 rate on AWS and Google Cloud and 1.25 times on Azure. What no page gives is a single speed-up factor, and these pages do not invent one.</p>
+        <p>So time it. The docs disagree on the default: the Gen2 page and CREATE WAREHOUSE say a new standard warehouse gets <code>GENERATION = '2'</code> unless Gen2 is not available in your region, while the Overview of warehouses page still says it is not the default. Run <code>SHOW WAREHOUSES</code> after step 3 and check that all three warehouses have the same generation; if they differ, the experiment compares hardware, not sizes. As homework, run your query on one Gen1 and one Gen2 warehouse of the same size and compare elapsed time multiplied by each rate.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The 4X-Large that saved 45 seconds.</strong> Quillbank's batch is late one night, and someone moves it from 3X-Large to 4X-Large. On the constructed sweep that cuts the run from 382 to 337 seconds, 45 seconds sooner, and raises its credits from 7.858 to 14.116. The batch was late because of one serial step at the end, which no size speeds up. The story is constructed; the numbers are the course's sweep.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>One query, three sizes, cache off</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">Seven steps. Steps 1 to 6 run in your trial worksheet: these pages could not log in, so the SQL is shown and the replies are what to look for, not copied output. Step 7 really ran: the course ran its credits engine on the constructed nightly batch, so you can set your three measurements beside a full sweep. Nothing needs installing on your laptop tonight.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 244" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five boxes in a row: switch the result cache off for the session; run the same query on SIZE_XS at 1 credit an hour, on SIZE_S at 2 and on SIZE_M at 4; then compare elapsed time multiplied by the rate, highlighted, and suspend all three. Below, the course's credits engine runs the same sweep on the constructed batch from X-Small to 4X-Large, real output. Budget for the trial lane about 0.489 credits.">
+        <defs>
+          <filter id="b3dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="103" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b3dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b3dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b3dH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b3dL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b3dS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b3dA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .b3dN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="b3dH" x="40" y="26">THE EXPERIMENT IN THE WORKSHEET, THE SWEEP FROM THE ENGINE</text>
+
+        <g filter="url(#b3dSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="56" width="140" height="70" rx="10" transform="rotate(-1 110 91)" fill="#EAF7FD"/>
+          <path d="M182 91 L201 91" marker-end="url(#b3dAr)"/>
+          <rect x="205" y="56" width="140" height="70" rx="10" transform="rotate(0.8 275 91)" fill="#DDF3FC"/>
+          <path d="M347 91 L366 91" marker-end="url(#b3dAr)"/>
+          <rect x="370" y="56" width="140" height="70" rx="10" transform="rotate(-0.7 440 91)" fill="#DDF3FC"/>
+          <path d="M512 91 L531 91" marker-end="url(#b3dAr)"/>
+          <rect x="535" y="56" width="140" height="70" rx="10" transform="rotate(0.9 605 91)" fill="#DDF3FC"/>
+          <path d="M677 91 L696 91" marker-end="url(#b3dAr)"/>
+          <rect x="700" y="56" width="140" height="70" rx="10" transform="rotate(-0.8 770 91)" fill="#FF9F36"/>
+          <rect x="40" y="160" width="800" height="44" rx="10" transform="rotate(-0.2 440 182)" fill="url(#b3dHc)"/>
+          <rect x="52" y="168" width="690" height="28" rx="7" fill="#FFFFFF"/>
+        </g>
+
+        <text class="b3dA" x="40" y="48">IN YOUR TRIAL, SHOWN</text>
+        <text class="b3dL" x="52" y="82">Cache off</text>
+        <text class="b3dS" x="52" y="100">USE_CACHED_RESULT</text>
+        <text class="b3dS" x="52" y="114">= FALSE</text>
+        <text class="b3dL" x="217" y="82">SIZE_XS</text>
+        <text class="b3dS" x="217" y="100">1 credit an hour</text>
+        <text class="b3dS" x="217" y="114">same query</text>
+        <text class="b3dL" x="382" y="82">SIZE_S</text>
+        <text class="b3dS" x="382" y="100">2 credits an hour</text>
+        <text class="b3dS" x="382" y="114">same query</text>
+        <text class="b3dL" x="547" y="82">SIZE_M</text>
+        <text class="b3dS" x="547" y="100">4 credits an hour</text>
+        <text class="b3dS" x="547" y="114">same query</text>
+        <text class="b3dL" x="712" y="82">Compare</text>
+        <text class="b3dA" x="712" y="100">elapsed x rate</text>
+        <text class="b3dA" x="712" y="114">then suspend all</text>
+        <text class="b3dA" x="40" y="152">FROM THE COURSE'S CREDITS ENGINE, REAL OUTPUT</text>
+        <text class="b3dL" x="64" y="187">The same sweep on the constructed nightly batch, XS to 4XL, auto-suspend 60, Gen1</text>
+        <text class="b3dN" x="40" y="232">Budget for the trial lane: about 0.489 credits (XS 0.229, S 0.107, M 0.153), computed, not guessed.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange box is the step that turns three timings into a decision</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Open a profile on a table you know.</strong> Run a filtered query on the orders you loaded in sessions 1 and 2, then open its query profile from the query history and read the TableScan node. Run it a second time without changing a character and open that profile too.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 1</span>USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+USE SCHEMA RAW.ORDERS;
+SELECT CHANNEL, COUNT(*) AS ORDERS, SUM(TOTAL_USD) AS REVENUE_USD
+FROM ORDERS WHERE ORDER_ID &gt;= 100006 GROUP BY CHANNEL;
+-- run the same statement again, unchanged</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>First run: a profile with a TableScan, a filter, an aggregate and the result. A table this small is
+likely one micro-partition, so partitions scanned and total are both tiny; there is nothing to prune.
+Second run: no table scan in the profile; the answer was reused from the result cache.</div>
+      </div>
+      <div class="step">
+        <p><strong>Create three warehouses that differ only in size.</strong> Same auto-suspend, same everything else, all created suspended so nothing bills yet.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 2</span>CREATE WAREHOUSE IF NOT EXISTS SIZE_XS WAREHOUSE_SIZE = 'XSMALL'
+  AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
+CREATE WAREHOUSE IF NOT EXISTS SIZE_S  WAREHOUSE_SIZE = 'SMALL'
+  AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
+CREATE WAREHOUSE IF NOT EXISTS SIZE_M  WAREHOUSE_SIZE = 'MEDIUM'
+  AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
+SHOW WAREHOUSES LIKE 'SIZE_%';</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>Three rows, all SUSPENDED, sizes X-Small, Small and Medium, auto_suspend 60.
+Check the generation column if your account shows one: all three must match.</div>
+      </div>
+      <div class="step">
+        <p><strong>Switch the result cache off and tag the experiment.</strong> The tag lets you find these three queries later in one filter.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 3</span>ALTER SESSION SET USE_CACHED_RESULT = FALSE;
+ALTER SESSION SET QUERY_TAG = 'b3-sweep';</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>"Statement executed successfully." twice.</div>
+      </div>
+      <div class="step">
+        <p><strong>Run the same heavy query on each size.</strong> The query generates rows rather than reading a table, so everyone runs the same work. Adjust ROWCOUNT so the X-Small run takes about four minutes, the length the budget plans for; if it runs far longer, cancel it and lower the number before trying the other two.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 4</span>USE WAREHOUSE SIZE_XS;
+SELECT COUNT(DISTINCT MOD(SEQ8() * 7919, 1000000007)) AS DISTINCT_KEYS
+FROM TABLE(GENERATOR(ROWCOUNT =&gt; 1000000000));
+
+USE WAREHOUSE SIZE_S;
+SELECT COUNT(DISTINCT MOD(SEQ8() * 7919, 1000000007)) AS DISTINCT_KEYS
+FROM TABLE(GENERATOR(ROWCOUNT =&gt; 1000000000));
+
+USE WAREHOUSE SIZE_M;
+SELECT COUNT(DISTINCT MOD(SEQ8() * 7919, 1000000007)) AS DISTINCT_KEYS
+FROM TABLE(GENERATOR(ROWCOUNT =&gt; 1000000000));</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>The same single number three times. Elapsed times are yours. Open each profile: on a query that
+parallelises, the bigger warehouse should finish sooner; whether it finishes in under half the time
+is the question step 5 answers.</div>
+      </div>
+      <div class="step">
+        <p><strong>Turn three timings into three costs.</strong> Credits for one run are roughly elapsed seconds times the hourly rate divided by 3,600, with at least 60 seconds billed for each warehouse that resumed.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 5</span>SELECT WAREHOUSE_NAME, WAREHOUSE_SIZE,
+       TOTAL_ELAPSED_TIME / 1000 AS SECONDS,
+       ROUND(GREATEST(TOTAL_ELAPSED_TIME / 1000, 60)
+             * DECODE(WAREHOUSE_SIZE, 'X-Small', 1, 'Small', 2, 'Medium', 4) / 3600, 3) AS APPROX_CREDITS
+FROM TABLE(RAW.INFORMATION_SCHEMA.QUERY_HISTORY())
+WHERE QUERY_TAG = 'b3-sweep' AND QUERY_TEXT ILIKE 'SELECT COUNT(DISTINCT%'
+ORDER BY START_TIME;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>Three rows, SIZE_XS, SIZE_S and SIZE_M, with your seconds and an approximate credit figure each.
+If the size names in your account read differently, adjust the DECODE. The rates are Gen1;
+multiply by 1.35 if the generation column said Gen2 on AWS.</div>
+      </div>
+      <div class="step">
+        <p><strong>Suspend all three and switch the cache back on.</strong> Drop the three warehouses if you will not repeat the experiment; they cost nothing while suspended.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 6</span>ALTER WAREHOUSE SIZE_XS SUSPEND;
+ALTER WAREHOUSE SIZE_S SUSPEND;
+ALTER WAREHOUSE SIZE_M SUSPEND;
+ALTER SESSION UNSET USE_CACHED_RESULT;
+ALTER SESSION UNSET QUERY_TAG;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>"Statement executed successfully." for each; a warehouse that auto-suspended already may
+report that it cannot be suspended because it is not running, which is fine.</div>
+      </div>
+      <div class="step">
+        <p><strong>Set your three numbers beside the full sweep.</strong> This step really ran: the course ran its credits engine on the constructed nightly batch, Python 3.11.11, 7 December 2026. The engine is the course's, so there is nothing to install; read the script for what it asks and the output for the shape.</p>
+        <div class="prompt-box good"><span class="label">★ Step 7a · the sizing sweep, run by the course with its credits engine (Python 3.11.11)</span>"""Builder session 3, run locally: the sizing experiment on the course credits engine (Python twin).
+The constructed nightly batch (12 dependent steps) run alone on each size, auto-suspend 60 s, Gen1 rates."""
+import json, os, sys
+H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, H)
+import credits_ref as C
+D = json.load(open(os.path.join(H, "quillbank-day.json")))
+prev = None
+for s in C.sweep(D):
+    note = "" if prev is None else "  runtime x%.2f, credits x%.2f vs the size below" % (s["batch_runtime_s"] / prev["batch_runtime_s"], s["credits"] / prev["credits"])
+    print("%-4s runtime %5d s  credits %7.3f%s" % (s["size"], s["batch_runtime_s"], s["credits"], note))
+    prev = s</div>
+        <div class="prompt-box good"><span class="label">★ Step 7b · python b3_sizing.py (real output)</span>XS   runtime  5786 s  credits   1.624
+S    runtime  3045 s  credits   1.725  runtime x0.53, credits x1.06 vs the size below
+M    runtime  1669 s  credits   1.921  runtime x0.55, credits x1.11 vs the size below
+L    runtime   983 s  credits   2.318  runtime x0.59, credits x1.21 vs the size below
+XL   runtime   639 s  credits   3.107  runtime x0.65, credits x1.34 vs the size below
+2XL  runtime   466 s  credits   4.676  runtime x0.73, credits x1.51 vs the size below
+3XL  runtime   382 s  credits   7.858  runtime x0.82, credits x1.68 vs the size below
+4XL  runtime   337 s  credits  14.116  runtime x0.88, credits x1.80 vs the size below</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ The resize that cannot fix a queue</span>ALTER WAREHOUSE BI_WH SET WAREHOUSE_SIZE = 'XLARGE';
+-- 40 analysts open their dashboards at 9:00 and queue behind each other
+-- each query was already fast; the problem is how many run at once
+-- "warehouse resizing is not intended for handling concurrency issues"</div>
+
+    <div class="callout tip">
+      <p><strong>Write the ratio, not the speed.</strong> When you report a sizing test, write two numbers for each step up: the runtime ratio and the credits ratio, as the engine's output does. "Runtime x0.55, credits x1.11" is a decision anyone can make; "Medium is much faster" is not.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 4</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Compute your ratios.</strong> From step 5, write runtime and credits ratios for X-Small to Small and Small to Medium. Did your query sit before or after its knee?</li>
+      <li><strong>Time Gen1 against Gen2.</strong> If your account offers both, run the step 4 query on one X-Small of each generation and compare elapsed time multiplied by the rate. Do not round it into a speed factor; write both numbers.</li>
+      <li><strong>Watch the warehouse cache go.</strong> Run a query on SIZE_XS twice with the result cache off, suspend it, resume, and run it a third time. Compare the three elapsed times.</li>
+      <li><strong>Find one spill.</strong> Look through your query history for a profile that shows bytes spilled to local storage. If none does, write that down: it means no query has yet earned a bigger warehouse.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and builder session 3 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">1 · A profile shows partitions scanned is a small fraction of partitions total on the TableScan. What does that tell you?</p>
+      <button class="qopt" type="button">A · The warehouse is too small</button>
+      <button class="qopt" type="button">B · The result came from the result cache</button>
+      <button class="qopt" type="button">C · Pruning is efficient: the filter let the scan skip most micro-partitions</button>
+      <button class="qopt" type="button">D · The query spilled to local storage</button>
+      <p class="qwhy">The Query Profile page: "If the former is a small fraction of the latter, pruning is efficient." Spilling shows as bytes spilled, and a result-cache answer has no table scan at all.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">2 · You run a heavy query, then run it again unchanged a minute later and it returns almost instantly. What is the likeliest reason?</p>
+      <button class="qopt" type="button">A · The warehouse resized itself</button>
+      <button class="qopt" type="button">B · The result cache: same query, unchanged data, no warehouse needed</button>
+      <button class="qopt" type="button">C · Automatic Clustering ran between the two</button>
+      <button class="qopt" type="button">D · The second run read fewer micro-partitions from storage</button>
+      <p class="qwhy">A reused result needs "The new query matches the previously executed query exactly" and unchanged table data, and it expires after 24 hours unless reused. Switch it off with USE_CACHED_RESULT = FALSE to time the warehouse.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">3 · On the course's sweep of Quillbank's constructed nightly batch, which size runs it for the fewest credits?</p>
+      <button class="qopt" type="button">A · X-Small, 1.624 credits, though it is the slowest at 5,786 seconds</button>
+      <button class="qopt" type="button">B · Medium, 1.921 credits</button>
+      <button class="qopt" type="button">C · 4X-Large, because it finishes in 337 seconds</button>
+      <button class="qopt" type="button">D · Every size costs the same, because the work is the same</button>
+      <p class="qwhy">Each size doubles the hourly rate and no step up halves this batch's runtime, so credits rise from 1.624 at X-Small to 14.116 at 4X-Large. Cheapest and fastest are different sizes; the deadline picks between them.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Operator nodes, Most Expensive Nodes, spilling, partitions scanned and total</span><span class="note">Monitor query activity with Query Profile, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Micro-partitions, pruning and clustering depth</span><span class="note">Micro-partitions and data clustering, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Automatic Clustering and search optimization</span><span class="note">Automatic Clustering; Search optimization service, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The result cache, 24 hours to 31 days</span><span class="note">Using persisted query results, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The warehouse cache, sizing tests, resizing and concurrency</span><span class="note">Optimizing the warehouse cache; Warehouse considerations, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Gen2, its default and its rates</span><span class="note">Snowflake generation 2 standard warehouses; CREATE WAREHOUSE; Overview of warehouses, docs.snowflake.com; Snowflake Service Consumption Table, effective 3 December 2026, read 7 December 2026; re-verify before delivery</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">The size sweep</span><span class="note">Computed by the course's credits engine on a constructed batch; real output, Python 3.11.11</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">The runtime model and the knee</span><span class="note">Modelled: a serial share plus a parallel share that halves per size; the knee is our reading</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Builder session 3 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Read first</b><span>Open the query profile before resizing. Most Expensive Nodes says where the time went.</span></div>
+      <div class="cheat-item"><b>Pruning</b><span>Partitions scanned a small fraction of total: efficient. Close to total: fix the filter or the order.</span></div>
+      <div class="cheat-item"><b>Result cache</b><span>Exact same query, unchanged data, 24 hours up to 31 days, no warehouse.</span></div>
+      <div class="cheat-item"><b>Warehouse cache</b><span>Dropped on suspend. The price of a short auto-suspend.</span></div>
+      <div class="cheat-item"><b>Honest timing</b><span>ALTER SESSION SET USE_CACHED_RESULT = FALSE; same generation on every size.</span></div>
+      <div class="cheat-item"><b>The sweep</b><span>XS 5,786 s for 1.624 credits; 4XL 337 s for 14.116. Resizing does not fix queues.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>Speed is settled; now decide who may run what. Session 4 builds Quillbank's role hierarchy by hand: USERADMIN creates the roles and users, SECURITYADMIN grants, future grants reach new tables, a managed access schema takes grant decisions away from owners, and secondary roles show what they can and cannot do.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Builder session 3 of 8 · learn-snowflake-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="b2-loading-data-with-stages-and-copy.html">← Prev: Loading data with stages and COPY</a> &nbsp;·&nbsp; <a href="b4-building-the-role-hierarchy.html">Next: Building the role hierarchy →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>

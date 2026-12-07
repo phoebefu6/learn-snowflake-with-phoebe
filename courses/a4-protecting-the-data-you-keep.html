@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Leader session 4 of 6. Protecting the data you keep: masking policies and row access policies that change what a query returns without copying the table, tags and Snowflake Horizon Catalog, and the three ways back: Time Travel, Fail-safe and zero-copy clones, with what that history costs in storage.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Protecting the data you keep - learn snowflake with phoebe">
+<meta property="og:description" content="Leader session 4 of 6. One table, one copy: a masking policy decides who sees the email. Time Travel 1 day by default, up to 90 on Enterprise, then 7 days of Fail-safe that only Snowflake Support can use.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/courses/a4-protecting-the-data-you-keep.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Protecting the data you keep - learn snowflake with phoebe">
+<meta name="twitter:description" content="Leader session 4 of 6. Masking, row access, tags, Time Travel, Fail-safe and clones.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Leader session 4 · Protecting the data you keep - learn snowflake with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=1">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-snowflake-with-phoebe</a> / Leader session 4 of 6</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Snowflake with Phoebe · Leader track · Session 4 of 6</div>
+    <h1>Protecting the <span class="accent">data you keep</span></h1>
+    <p class="sub">Session 3 decided who may read a table. Tonight decides what they see when they do, and how you get the table back when someone breaks it. Snowflake answers both without making copies: a policy rewrites what a query returns, a tag carries the policy to new columns, and history kept in storage lets you query, restore or clone the past. We plan all of it for Quillbank Outfitters, a constructed online outdoor-gear retailer whose customer table holds email addresses.</p>
+    <div class="chip-row">
+      <span class="chip level">🟡 Core</span>
+      <span class="chip audience">Data and AI leaders, managers, architects</span>
+      <span class="chip audience">No code, no account</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Policies, tags, the three ways back</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: Quillbank's protection plan</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Session 3 left one access request open: ava, the analyst, needs to work with Quillbank's customers, and RAW.ORDERS.CUSTOMERS has an EMAIL column. The old answer is a second table without the column. Snowflake's answer is one table and a policy that decides, at the moment of each query, what each role sees. Protection has a second half too: Quillbank keeps orders, customers and clickstream, and one day someone will drop, truncate or overwrite the wrong one. Tonight covers both halves, as a plan a leader can sign. Quillbank and its plan are constructed; the Snowflake facts were read at docs.snowflake.com on 7 December 2026. Masking, row access and Time Travel beyond one day need Enterprise, the edition Quillbank chose in session 1.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A protection plan for Quillbank's four most important tables, or yours: for each one, whether a masking policy or a row access policy applies, how many days of Time Travel it keeps, and whether it is permanent or transient. Plus a recovery sentence a leader can say without notes: Time Travel is 1 day by default and up to 90 on Enterprise, and after it comes a fixed 7 days of Fail-safe that only Snowflake Support can use.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers masking policies and row access policies</span>
+      <h2>One table, and a policy decides what each role sees</h2>
+      <span class="tag concept">6 min live</span>
+    </div>
+    <p class="lede">"Dynamic Data Masking is a Column-level Security feature that uses masking policies to selectively mask plain-text data". A masking policy is attached to a column and evaluated every time a query reads it: the same SELECT returns the real value to one role and a masked value to another. A row access policy does the same for whole rows: it is "a schema-level object that determines whether a given row in a table or view can be viewed". Neither one copies the table. Both are Enterprise features.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 404" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top: one query on the constructed table RAW.ORDERS.CUSTOMERS passes through a highlighted masking policy on the EMAIL column and is answered twice: as ANALYST, used by ava, EMAIL comes back as asterisks; as TRANSFORMER, used by ben, EMAIL comes back as the real address. Same query, same table, one copy. Bottom: a row access policy on the same table reads a mapping table of roles to regions; four customer rows, two in US, one in EU and one in CA, go in, and as ANALYST only the 2 US rows come out. Regions and the mapping are constructed.">
+        <defs>
+          <filter id="a4aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a4aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a4aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a4aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a4aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a4aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a4aA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .a4aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a4aH" x="40" y="26">MASKING: ONE QUERY, ANSWERED TWICE (CONSTRUCTED QUILLBANK POLICY)</text>
+
+        <g filter="url(#a4aSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="44" width="190" height="146" rx="10" transform="rotate(-0.4 135 117)" fill="#FFFFFF"/>
+          <rect x="56" y="80" width="158" height="96" rx="6" fill="url(#a4aHc)"/>
+          <rect x="70" y="112" width="130" height="30" rx="6" fill="#FFFFFF"/>
+          <path d="M232 126 L296 126" marker-end="url(#a4aAr)"/>
+          <rect x="300" y="94" width="180" height="64" rx="10" transform="rotate(0.8 390 126)" fill="#FF9F36"/>
+          <path d="M482 112 L556 84" marker-end="url(#a4aAr)"/>
+          <path d="M482 140 L556 160" marker-end="url(#a4aAr)"/>
+          <rect x="560" y="50" width="280" height="62" rx="10" transform="rotate(-0.5 700 81)" fill="#DDF3FC"/>
+          <rect x="560" y="130" width="280" height="62" rx="10" transform="rotate(0.5 700 161)" fill="#FFFFFF"/>
+          <rect x="40" y="260" width="220" height="112" rx="10" transform="rotate(0.4 150 316)" fill="#FFFFFF"/>
+          <rect x="52" y="270" width="196" height="20" rx="4" fill="#DDF3FC"/>
+          <rect x="52" y="294" width="196" height="20" rx="4" fill="#FFFFFF"/>
+          <rect x="52" y="318" width="196" height="20" rx="4" fill="#DDF3FC"/>
+          <rect x="52" y="342" width="196" height="20" rx="4" fill="#FFFFFF"/>
+          <path d="M262 292 L316 292" marker-end="url(#a4aAr)"/>
+          <rect x="320" y="270" width="180" height="42" rx="8" transform="rotate(-0.6 410 291)" fill="#29B5E8"/>
+          <path d="M410 330 L410 316" marker-end="url(#a4aAr)"/>
+          <rect x="320" y="332" width="180" height="36" rx="8" transform="rotate(0.6 410 350)" fill="#FFFFFF" stroke-dasharray="5 4"/>
+          <path d="M502 292 L566 300" marker-end="url(#a4aAr)"/>
+          <rect x="570" y="266" width="270" height="86" rx="10" transform="rotate(-0.4 705 309)" fill="#DDF3FC"/>
+        </g>
+
+        <text class="a4aL" x="54" y="68">RAW.ORDERS.CUSTOMERS</text>
+        <text class="a4aL" x="84" y="132">EMAIL column</text>
+        <text class="a4aL" x="318" y="122">masking policy</text>
+        <text class="a4aL" x="318" y="142">on EMAIL</text>
+        <text class="a4aA" x="576" y="74">as ANALYST (ava)</text>
+        <text class="a4aL" x="576" y="98">EMAIL: *********</text>
+        <text class="a4aA" x="576" y="154">as TRANSFORMER (ben)</text>
+        <text class="a4aL" x="576" y="178">EMAIL: the real address</text>
+        <text class="a4aS" x="40" y="214">Same query, same table, one copy: the policy rewrites the column each time a query reads it.</text>
+        <text class="a4aH" x="40" y="246">ROW ACCESS: WHICH ROWS, DECIDED BY A MAPPING TABLE (CONSTRUCTED REGIONS)</text>
+        <text class="a4aS" x="62" y="284">customer, region US</text>
+        <text class="a4aS" x="62" y="308">customer, region EU</text>
+        <text class="a4aS" x="62" y="332">customer, region US</text>
+        <text class="a4aS" x="62" y="356">customer, region CA</text>
+        <text class="a4aL" x="334" y="296">row access policy</text>
+        <text class="a4aL" x="334" y="355">mapping: role to region</text>
+        <text class="a4aA" x="586" y="290">as ANALYST</text>
+        <text class="a4aL" x="586" y="312">sees the 2 US rows</text>
+        <text class="a4aS" x="586" y="334">other rows are simply not returned</text>
+        <text class="a4aN" x="40" y="394">Both policies are schema-level objects and Enterprise features; neither one makes a copy.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange policy sits between the table and every answer, so changing who sees what is one edit, not a new table</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>A policy, not a copy<span class="mini">4 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Understanding Dynamic Data Masking defines the feature and its edition: masking policies "selectively mask plain-text data", and "This feature requires Enterprise Edition (or higher)." Using Dynamic Data Masking shows the shape of a policy in its own example, a CASE on the role: <code>CASE WHEN CURRENT_ROLE() IN ('ANALYST') THEN val ELSE '*********' END</code>, attached to an email column. In the docs' example the analyst sees the real address; Quillbank's constructed policy does the opposite, and only TRANSFORMER, the role that builds the analytics tables, sees it.</p>
+        <p>The detail that decides whether a policy works the way you think is which role it checks. <code>CURRENT_ROLE()</code> sees the primary role only. Understanding Column-level Security says that "The policy conditions can evaluate the user's active primary and secondary roles in a session directly", through IS_ROLE_IN_SESSION, and recommends it "when role hierarchy and role activation is important". At Quillbank that difference is real. Ben holds TRANSFORMER, and SYSADMIN holds TRANSFORMER too. A policy written with CURRENT_ROLE() shows ben the email only while TRANSFORMER is his primary role; one written with IS_ROLE_IN_SESSION('TRANSFORMER') also shows it when TRANSFORMER is a secondary role or inherited through SYSADMIN. Neither shows it to ava, whose ANALYST role holds nothing above it.</p>
+        <p>Setting a policy on a column is itself a privilege, APPLY MASKING POLICY, which "Grants the ability to set a Column-level Security masking policy on a table or view column". Keep it with the people who own governance, not with whoever owns the table.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Row access policies and the mapping table<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A row access policy returns true or false for each row, and only rows that return true come back. Understanding row access policies: "This feature requires Enterprise Edition (or higher)." The docs' simplest example lets one role see every row: <code>'it_admin' = current_role()</code>. Real policies rarely hard-code roles, because "A row access policy condition can reference a mapping table to filter the query result set". The mapping table lists which role may see which value, a region or a business unit, and the policy looks the current role up in it. Changing who sees which rows becomes an insert into the mapping table, not an edit to the policy.</p>
+        <p>Quillbank's regions and its mapping in the figure are constructed, to show the mechanism. The same caution about CURRENT_ROLE() applies: a mapping keyed on the primary role ignores inherited and secondary roles. Builder session 6 writes a masking policy and a row access policy in a trial worksheet.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The masked copy that drifted.</strong> A team builds a nightly copy of the customer table without the email column for analysts. A year later there are three such copies, one of them stopped refreshing in the spring, and a new phone-number column was added to the source and copied straight through, unmasked. A policy on the one real table would have needed one change. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers tags and Snowflake Horizon Catalog</span>
+      <h2>Label the data once, and let the policy follow the label</h2>
+      <span class="tag concept">4 min live</span>
+    </div>
+    <p class="lede">Attaching a policy column by column works for one table and fails for a hundred. Tags turn it around. "A tag is a schema-level object that can be assigned to another Snowflake object", such as a column. Tag a column PII once, attach a masking policy to the tag, and every column carrying that tag is masked, including columns added next month. Snowflake Horizon Catalog is the name Snowflake now gives the governance and discovery layer where tags, policies and classification live together.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 268" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A highlighted tag PII with a masking policy attached to it. In the constructed table RAW.ORDERS.CUSTOMERS, the EMAIL column carries the tag, and so does a column added later; the other columns carry no tag. Querying as ANALYST, EMAIL comes back masked, the later column is masked from its first day, and untagged columns come back as stored. Tags work on every edition; a policy attached to a tag needs Enterprise or higher, as reported.">
+        <defs>
+          <filter id="a4bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="12" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a4bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a4bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a4bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a4bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a4bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a4bA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .a4bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a4bH" x="40" y="26">TAG-BASED MASKING: THE POLICY RIDES ON THE TAG (CONSTRUCTED)</text>
+
+        <g filter="url(#a4bSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="70" width="180" height="44" rx="10" transform="rotate(-0.8 130 92)" fill="#FF9F36"/>
+          <path d="M130 168 L130 118" marker-end="url(#a4bAr)"/>
+          <rect x="40" y="172" width="180" height="40" rx="10" transform="rotate(0.6 130 192)" fill="#DDF3FC"/>
+          <path d="M222 86 L312 104" marker-end="url(#a4bAr)"/>
+          <path d="M222 100 L312 154" marker-end="url(#a4bAr)"/>
+          <rect x="300" y="44" width="300" height="190" rx="10" transform="rotate(0.3 450 139)" fill="#FFFFFF"/>
+          <rect x="316" y="90" width="268" height="32" rx="7" fill="#DDF3FC"/>
+          <rect x="316" y="140" width="268" height="32" rx="7" fill="#FFFFFF" stroke-dasharray="5 4"/>
+          <rect x="316" y="190" width="268" height="32" rx="7" fill="#FFFFFF"/>
+          <path d="M602 140 L636 140" marker-end="url(#a4bAr)"/>
+          <rect x="640" y="70" width="200" height="146" rx="10" transform="rotate(-0.4 740 143)" fill="#DDF3FC"/>
+        </g>
+
+        <text class="a4bL" x="56" y="97">tag PII</text>
+        <text class="a4bS" x="140" y="146">attached to the tag</text>
+        <text class="a4bL" x="56" y="197">masking policy</text>
+        <text class="a4bL" x="316" y="70">RAW.ORDERS.CUSTOMERS</text>
+        <text class="a4bL" x="330" y="111">EMAIL, tagged PII</text>
+        <text class="a4bL" x="330" y="161">a column added later, tagged PII</text>
+        <text class="a4bS" x="330" y="210">other columns, no tag</text>
+        <text class="a4bA" x="656" y="94">as ANALYST</text>
+        <text class="a4bL" x="656" y="118">EMAIL: *********</text>
+        <text class="a4bS" x="656" y="144">the later column:</text>
+        <text class="a4bL" x="656" y="164">masked from day one</text>
+        <text class="a4bS" x="656" y="196">untagged columns: as stored</text>
+        <text class="a4bN" x="40" y="258">Tags work on every edition; a policy attached to a tag needs Enterprise or higher (reported).</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange tag is the one decision; every column that carries it inherits the policy without anyone remembering to add it</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Tags first, policies follow<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Introduction to object tagging defines a tag as "a schema-level object that can be assigned to another Snowflake object". Creating tags and setting them works on every edition; the Snowflake editions page adds that "Some tagging features require Enterprise Edition or higher." Two of those features matter to a leader, and we read them in summary rather than verbatim, so treat them as reported: a masking policy can be attached to a tag, so that every column carrying the tag is protected by it, and tags can propagate; both need Enterprise or higher.</p>
+        <p>The governance shift is who decides what. With column-by-column policies, every engineer who adds a column has to remember the policy. With tag-based masking, the decision moves to whoever decides what counts as PII: tag the column and the protection follows. At Quillbank that means one tag, PII, one masking policy attached to it, and a rule that new columns holding personal data get the tag before they ship. Builder session 6 shows the statements in a trial worksheet.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Snowflake Horizon Catalog, in one paragraph<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The docs page at Snowflake's Horizon address is now titled "Snowflake Horizon Catalog" and describes it as "the agentic catalog for all your data, whether it is inside or outside of Snowflake." Read in summary, the page groups governance (policies enforced in the query engine), discovery (semantic views, lineage, an internal marketplace), security (role-based access, masking, row access, access history), privacy (sensitive data classification) and interoperability (Iceberg tables and catalogs); that grouping is our summary of the page, not its wording. The page states no date for the rename. For a leader the practical reading is that tonight's masking policies, row access policies and tags are part of Snowflake Horizon Catalog rather than a separate product. This area moves fast: re-verify before delivery.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The new column nobody tagged.</strong> A team masks its email columns carefully, one policy per column. Then a product change adds a phone-number column to the customer table, and nobody adds a policy, because nobody owns "remember the policy". An audit finds it months later. With a PII tag and a rule that personal-data columns are tagged before release, the gap would have been one missed tag, visible in a catalog query. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers Time Travel, Fail-safe and zero-copy clones, and their storage cost</span>
+      <h2>Three ways back, and what keeping the past costs</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">When data changes or a table is dropped, Snowflake keeps the old micro-partitions for a while. For a window you control, Time Travel lets you query the past, restore it, or undrop the table yourself. After that comes Fail-safe, a fixed period in which only Snowflake can recover data. And a clone gives you a writable copy of a table, a schema or a database that shares storage with the original until either of them changes. All three are paid for in storage, the 23 USD per TB-month line of session 1.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 322" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top: the life of a table's data as a timeline. The live table now; then the Time Travel window, 1 day by default and up to 90 days on Enterprise, during which you can query with AT or BEFORE and UNDROP; then a highlighted Fail-safe period of 7 days that cannot be configured, where only Snowflake Support can recover data. Bottom: a zero-copy clone. A source table has four micro-partitions; the clone points at three of them, shared, and holds one new micro-partition written after a change, owned by the clone alone. On day one the clone adds no storage.">
+        <defs>
+          <filter id="a4cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="19" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a4cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a4cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a4cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a4cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a4cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a4cInk { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a4cA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .a4cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a4cH" x="40" y="26">WHERE A TABLE'S PAST LIVES, AND WHO CAN REACH IT</text>
+
+        <g filter="url(#a4cSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="44" width="190" height="58" rx="10" transform="rotate(-0.5 135 73)" fill="url(#a4cHc)"/>
+          <path d="M232 73 L246 73" marker-end="url(#a4cAr)"/>
+          <rect x="250" y="44" width="310" height="58" rx="10" transform="rotate(0.4 405 73)" fill="#DDF3FC"/>
+          <rect x="570" y="44" width="270" height="58" rx="10" transform="rotate(-0.4 705 73)" fill="#FF9F36"/>
+          <rect x="40" y="180" width="260" height="80" rx="10" transform="rotate(0.4 170 220)" fill="#FFFFFF"/>
+          <rect x="56" y="200" width="48" height="40" rx="4" fill="url(#a4cHc)"/>
+          <rect x="116" y="200" width="48" height="40" rx="4" fill="url(#a4cHc)"/>
+          <rect x="176" y="200" width="48" height="40" rx="4" fill="url(#a4cHc)"/>
+          <rect x="236" y="200" width="48" height="40" rx="4" fill="url(#a4cHc)"/>
+          <path d="M302 220 L516 220" marker-end="url(#a4cAr)"/>
+          <rect x="520" y="180" width="320" height="80" rx="10" transform="rotate(-0.4 680 220)" fill="#FFFFFF"/>
+          <rect x="536" y="200" width="60" height="40" rx="4" fill="#FFFFFF" stroke-dasharray="4 3"/>
+          <rect x="606" y="200" width="60" height="40" rx="4" fill="#FFFFFF" stroke-dasharray="4 3"/>
+          <rect x="676" y="200" width="60" height="40" rx="4" fill="#FFFFFF" stroke-dasharray="4 3"/>
+          <rect x="746" y="200" width="70" height="40" rx="4" fill="#29B5E8"/>
+        </g>
+
+        <text class="a4cL" x="56" y="70">the table now</text>
+        <text class="a4cS" x="56" y="90">live micro-partitions</text>
+        <text class="a4cL" x="266" y="70">Time Travel: 1 day default, up to 90</text>
+        <text class="a4cS" x="266" y="90">you: AT | BEFORE, UNDROP</text>
+        <text class="a4cL" x="586" y="70">Fail-safe: 7 days, fixed</text>
+        <text class="a4cInk" x="586" y="90">recovery by Snowflake Support only</text>
+        <text class="a4cS" x="40" y="126">Transient and temporary tables: Time Travel 0 or 1 day, and no Fail-safe at all.</text>
+        <text class="a4cH" x="40" y="166">ZERO-COPY CLONE: SHARES MICRO-PARTITIONS UNTIL SOMETHING CHANGES</text>
+        <text class="a4cS" x="340" y="208">clone points at them</text>
+        <text class="a4cS" x="548" y="224">shared</text>
+        <text class="a4cS" x="618" y="224">shared</text>
+        <text class="a4cS" x="688" y="224">shared</text>
+        <text class="a4cL" x="766" y="225">new</text>
+        <text class="a4cS" x="40" y="282">source: 4 micro-partitions</text>
+        <text class="a4cS" x="520" y="282">clone: 3 shared, 1 written after a change</text>
+        <text class="a4cN" x="40" y="312">On day one the clone adds no storage; each change writes micro-partitions owned by the clone alone.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange week is real protection you cannot use yourself: only Snowflake Support reaches into Fail-safe</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Three ways back<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p><strong>Time Travel, yours to use.</strong> "The standard retention period is 1 day (24 hours) and is automatically enabled for all Snowflake accounts". On Enterprise and higher, "permanent databases, schemas, and tables can be set to any value from 0 up to 90 days"; on Standard the maximum is 1 day. Within the window you can query the past with an AT or BEFORE clause, using a TIMESTAMP, an "OFFSET (time difference in seconds from the present time)" or a "STATEMENT (query ID for statement)", clone the past, or bring back a dropped table, schema or database with UNDROP.</p>
+        <p><strong>Fail-safe, Snowflake's to use.</strong> "When the retention period ends for an object, the historical data is moved into Snowflake Fail-safe", a "(non-configurable) 7-day period during which historical data may be recoverable by Snowflake." The docs are explicit that it is "not provided as a means for accessing historical data"; to request a recovery you "open a case with Snowflake Support", and the recovery is billed as serverless compute. Plan as if Fail-safe does not exist, and be glad when it saves you.</p>
+        <p><strong>Not every table gets both.</strong> "Transient and temporary tables have no Fail-safe period", and their Time Travel is 0 or 1 day. That is a deliberate trade for data you can reload, such as staging copies and clickstream that still sits in files.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>What history costs<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>History is storage, billed like any other bytes. Storage costs for Time Travel and Fail-safe: "The fees are calculated for each 24-hour period (that is, 1 day) from the time that the data changed." And the reassuring half: "Snowflake only maintains full copies of tables when tables are dropped or truncated." For ordinary updates, only the changed micro-partitions are kept, so a 90-day window on a table that rarely changes costs little, and the same window on a table rewritten every night can cost a lot. The page also points high-churn, reloadable data at transient tables to cap that history; we read that advice in summary.</p>
+        <p>Clones are cheaper than they sound. CREATE ... CLONE is "primarily used for creating zero-copy clones of databases, schemas, and tables", and "A clone is writable and is independent of its source." On the storage side, "the clone utilizes no data storage because it shares all the existing micro-partitions", and "Each change to the clone results in new micro-partitions that are owned exclusively by the clone." One caution for access: "The clone of the container itself (database or schema) doesn't inherit the privileges granted on the source container", so a cloned database needs its grants set again.</p>
+        <p>Price, from the Service Consumption Table for AWS US East: 23 USD per TB per month on demand, Time Travel and Fail-safe bytes included. Re-verify before delivery.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The table dropped at 17:55 on a Friday.</strong> An engineer tidying a schema drops what she thinks is an old staging table. It is the live orders table. Because it was permanent with the default 1 day of Time Travel, UNDROP brings it back in seconds, and the weekend is saved. The same mistake on Monday morning, discovered on Wednesday, would have been past the window and into Fail-safe: a support case, not a command. The lesson is to set Time Travel by how long a mistake takes to notice. The story is constructed.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Quillbank's protection plan</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">No account and no SQL. One row per important table, five decisions per row: masking, row access, Time Travel days, permanent or transient, and who to call when it breaks. Quillbank's four rows are the worked example; the choices are constructed, and the Snowflake limits behind them are the ones read at source.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A hand-drawn worksheet with five columns: table, masking, row access, Time Travel, kind. Four constructed Quillbank rows. RAW.ORDERS.CUSTOMERS: EMAIL masked via tag PII, highlighted; row access by region through a mapping table; 30 days; permanent. RAW.ORDERS.ORDERS: no masking; no row access; 30 days; permanent. RAW.WEB.EVENTS: none; none; 1 day; transient. ANALYTICS.FINANCE.ORDER_LINES: none; none; 90 days; permanent.">
+        <defs>
+          <filter id="a4dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="23" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a4dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a4dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a4dH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a4dL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a4dS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a4dW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a4dN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a4dH" x="40" y="26">QUILLBANK'S PROTECTION PLAN (CONSTRUCTED CHOICES)</text>
+
+        <g filter="url(#a4dSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="40" width="800" height="32" rx="8" transform="rotate(-0.2 440 56)" fill="#11567F" stroke="#11567F"/>
+          <rect x="40" y="80" width="800" height="40" rx="6" transform="rotate(0.2 440 100)" fill="#FFFFFF"/>
+          <rect x="284" y="86" width="164" height="28" rx="6" transform="rotate(-1.2 366 100)" fill="#FF9F36"/>
+          <rect x="40" y="128" width="800" height="40" rx="6" transform="rotate(-0.2 440 148)" fill="#FFFFFF"/>
+          <rect x="40" y="176" width="800" height="40" rx="6" transform="rotate(0.2 440 196)" fill="#FFFFFF"/>
+          <rect x="40" y="224" width="800" height="40" rx="6" transform="rotate(-0.2 440 244)" fill="#FFFFFF"/>
+        </g>
+
+        <text class="a4dW" x="52" y="61">Table</text>
+        <text class="a4dW" x="292" y="61">Masking</text>
+        <text class="a4dW" x="462" y="61">Row access</text>
+        <text class="a4dW" x="622" y="61">Time Travel</text>
+        <text class="a4dW" x="734" y="61">Kind</text>
+        <text class="a4dL" x="52" y="105">RAW.ORDERS.CUSTOMERS</text>
+        <text class="a4dL" x="294" y="105">EMAIL, via tag PII</text>
+        <text class="a4dS" x="462" y="105">by region, mapping</text>
+        <text class="a4dS" x="622" y="105">30 days</text>
+        <text class="a4dS" x="734" y="105">permanent</text>
+        <text class="a4dL" x="52" y="153">RAW.ORDERS.ORDERS</text>
+        <text class="a4dS" x="292" y="153">none</text>
+        <text class="a4dS" x="462" y="153">none</text>
+        <text class="a4dS" x="622" y="153">30 days</text>
+        <text class="a4dS" x="734" y="153">permanent</text>
+        <text class="a4dL" x="52" y="201">RAW.WEB.EVENTS</text>
+        <text class="a4dS" x="292" y="201">none</text>
+        <text class="a4dS" x="462" y="201">none</text>
+        <text class="a4dS" x="622" y="201">1 day</text>
+        <text class="a4dS" x="734" y="201">transient</text>
+        <text class="a4dL" x="52" y="249">ANALYTICS.FINANCE.ORDER_LINES</text>
+        <text class="a4dS" x="292" y="249">none</text>
+        <text class="a4dS" x="462" y="249">none</text>
+        <text class="a4dS" x="622" y="249">90 days</text>
+        <text class="a4dS" x="734" y="249">permanent</text>
+        <text class="a4dN" x="40" y="290">Constructed plan. Masking, row access and Time Travel above 1 day need Enterprise or higher.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange cell is the decision session 3's open request was waiting for: ava gets the table, the email stays masked</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>List the tables that would hurt.</strong> Two questions per table: what in it is personal or sensitive, and how long would it take someone to notice if it were wrong or gone? The second answer sets Time Travel.</p>
+        <div class="prompt-box good"><span class="label">★ Quillbank's four tables (constructed answers)</span>RAW.ORDERS.CUSTOMERS          EMAIL is personal; a bad load noticed within weeks
+RAW.ORDERS.ORDERS             no personal columns; noticed at month-end close
+RAW.WEB.EVENTS                clickstream, reloadable from files; noticed in a day
+ANALYTICS.FINANCE.ORDER_LINES finance history; audits look back a quarter</div>
+      </div>
+      <div class="step">
+        <p><strong>Worked example: CUSTOMERS.</strong> One policy, attached through a tag, checked with IS_ROLE_IN_SESSION so inherited and secondary roles count. Ava's open request from session 3 becomes a grant on a table whose email she cannot see.</p>
+        <div class="prompt-box good"><span class="label">★ CUSTOMERS, the full row (constructed choices, Snowflake limits)</span>Masking:      tag PII on EMAIL; masking policy attached to the tag
+              clear value only if IS_ROLE_IN_SESSION('TRANSFORMER')
+              everyone else sees *********
+Row access:   mapping table of role to region (constructed regions)
+Time Travel:  30 days (Enterprise allows 0 to 90 on permanent tables)
+Kind:         permanent, so 7 days of Fail-safe follow
+Session 3:    ava's request c03 now has a safe answer: grant the path,
+              the policy keeps EMAIL masked for ANALYST</div>
+      </div>
+      <div class="step">
+        <p><strong>Decide row access only where rows differ by audience.</strong> Most tables need none. Write "none" on purpose, so the plan shows a decision, not a gap.</p>
+        <div class="prompt-box good"><span class="label">★ Row access, decided</span>CUSTOMERS            by region, through a mapping table
+ORDERS               none: every analyst may see every order
+EVENTS               none: no audience split planned
+FINANCE.ORDER_LINES  none: its readers already come through FINANCE_ANALYST</div>
+      </div>
+      <div class="step">
+        <p><strong>Set history by how long mistakes take to notice.</strong> Longer windows cost storage only on tables that change; a transient table trades Fail-safe away for data you can reload.</p>
+        <div class="prompt-box good"><span class="label">★ Time Travel and kind</span>CUSTOMERS            30 days   permanent   + 7 days Fail-safe
+ORDERS               30 days   permanent   + 7 days Fail-safe
+EVENTS                1 day    transient   no Fail-safe: reload from files
+FINANCE.ORDER_LINES  90 days   permanent   + 7 days Fail-safe
+Storage: 23 USD per TB-month on demand, AWS US East; re-verify before delivery</div>
+      </div>
+      <div class="step">
+        <p><strong>Write the recovery line.</strong> Who runs UNDROP inside the window, and who opens the Snowflake Support case after it. Put both names on the plan.</p>
+        <div class="prompt-box good"><span class="label">★ Quillbank's recovery line (constructed owners)</span>Inside Time Travel:  ben, with SYSADMIN: UNDROP or a clone AT a timestamp
+After Time Travel:   the account's ACCOUNTADMIN opens a Snowflake Support case
+                     (Fail-safe, 7 days, billed as serverless compute)
+After Fail-safe:     gone</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ The protection plan that makes a second problem</span>copy the CUSTOMERS table without the EMAIL column for the analysts
+rebuild the copy every night with a job
+make another copy for the next team, and hope nobody adds a column</div>
+
+    <div class="callout tip">
+      <p><strong>Ask "how would we get it back?" in every design review.</strong> For each new table, the answer should be one of three: inside the Time Travel window, by us; inside Fail-safe, by Snowflake Support; or by reloading from source. If the answer is none of them, the table's history setting is a decision nobody has made yet.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 5</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Find your copies.</strong> Ask whether any table exists only to hide columns from another team. Each one is a candidate for a masking policy on the original.</li>
+      <li><strong>Read your Time Travel settings.</strong> Ask for the retention days on your five most important tables, and whether any of them are transient. Compare each with how long a mistake takes to notice.</li>
+      <li><strong>Check which role your policies test.</strong> Ask whether existing masking policies use CURRENT_ROLE or IS_ROLE_IN_SESSION, and whether anyone relies on secondary roles to see clear values.</li>
+      <li><strong>Try it by hand.</strong> <a href="b6-masking-row-access-and-recovery.html">Builder session 6</a> writes a masking policy, a row access policy, an UNDROP and a clone in a trial worksheet.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and leader session 4 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">1 · Quillbank's Time Travel window on a table has passed. How long is Fail-safe, and who can recover data from it?</p>
+      <button class="qopt" type="button">A · 90 days, and any role with OWNERSHIP of the table</button>
+      <button class="qopt" type="button">B · 7 days, and only Snowflake Support</button>
+      <button class="qopt" type="button">C · 1 day, and ACCOUNTADMIN with UNDROP</button>
+      <button class="qopt" type="button">D · However long you configure, and SYSADMIN</button>
+      <p class="qwhy">Fail-safe is a "(non-configurable) 7-day period during which historical data may be recoverable by Snowflake", "not provided as a means for accessing historical data". To request a recovery you "open a case with Snowflake Support". UNDROP works only inside Time Travel.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">2 · A masking policy shows EMAIL only when <code>CURRENT_ROLE() IN ('TRANSFORMER')</code>. Ben holds TRANSFORMER but works with SYSADMIN as his primary role. What does he see, and what would fix it?</p>
+      <button class="qopt" type="button">A · The real address, because SYSADMIN holds TRANSFORMER</button>
+      <button class="qopt" type="button">B · An error, because policies cannot read roles</button>
+      <button class="qopt" type="button">C · The masked value; a policy using IS_ROLE_IN_SESSION would also count inherited and secondary roles</button>
+      <button class="qopt" type="button">D · The masked value, and nothing can change that except ACCOUNTADMIN</button>
+      <p class="qwhy">CURRENT_ROLE() returns the primary role only, so the hierarchy under SYSADMIN does not count. Snowflake recommends IS_ROLE_IN_SESSION "when role hierarchy and role activation is important"; it sees primary, secondary and inherited roles.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">3 · Quillbank clones RAW.ORDERS.ORDERS for a test. How much extra storage does the clone use on day one, before anyone changes it?</p>
+      <button class="qopt" type="button">A · None: it shares the source's micro-partitions until either side changes</button>
+      <button class="qopt" type="button">B · Exactly the size of the source table</button>
+      <button class="qopt" type="button">C · Half the source, because clones are compressed</button>
+      <button class="qopt" type="button">D · The source plus 7 days of Fail-safe</button>
+      <p class="qwhy">"the clone utilizes no data storage because it shares all the existing micro-partitions". Storage starts when changes write "new micro-partitions that are owned exclusively by the clone". The clone is still "writable and is independent of its source".</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Time Travel retention, AT and BEFORE, UNDROP</span><span class="note">Understanding &amp; using Time Travel, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Fail-safe, transient and temporary tables, history storage</span><span class="note">Understanding and viewing Fail-safe; Working with Temporary and Transient Tables; Storage costs for Time Travel and Fail-safe, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Zero-copy clones and their storage and grants</span><span class="note">CREATE ... CLONE; Cloning considerations; Data storage considerations, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Masking policies, CURRENT_ROLE and IS_ROLE_IN_SESSION</span><span class="note">Understanding Dynamic Data Masking; Using Dynamic Data Masking; Understanding Column-level Security, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Row access policies and mapping tables</span><span class="note">Understanding row access policies, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Object tags and the editions that carry them</span><span class="note">Introduction to object tagging; Snowflake editions, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Snowflake Horizon Catalog</span><span class="note">Snowflake Horizon Catalog, docs.snowflake.com, read 7 December 2026; no rename date stated; re-verify before delivery</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Storage price</span><span class="note">Snowflake Service Consumption Table, effective 3 December 2026, snowflake.com, read 7 December 2026; re-verify before delivery</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Tag-based masking, tag propagation, the Horizon pillars</span><span class="note">Reported: read in summary, not verbatim</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Quillbank Outfitters, its protection plan and the three real-world stories</span><span class="note">Constructed: a fictional retailer and composites of common patterns</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Leader session 4 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Masking</b><span>A policy on a column, evaluated per query. One table, no copy. Enterprise.</span></div>
+      <div class="cheat-item"><b>Which role</b><span>CURRENT_ROLE sees the primary role only; IS_ROLE_IN_SESSION also sees inherited and secondary roles.</span></div>
+      <div class="cheat-item"><b>Row access</b><span>True or false per row, usually through a mapping table. Enterprise.</span></div>
+      <div class="cheat-item"><b>Tags</b><span>Label once, let the policy follow the label. Tags on every edition; tag policies need Enterprise.</span></div>
+      <div class="cheat-item"><b>Three ways back</b><span>Time Travel 1 day default, up to 90 on Enterprise; then 7 days of Fail-safe, Support only.</span></div>
+      <div class="cheat-item"><b>Clones</b><span>Writable, independent, no storage until changed. Cloned containers lose their own grants.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>Quillbank's data is now protected inside its own account. Session 5 sends it outside: Secure Data Sharing gives suppliers live read access to sell-through with no copy, reader accounts serve suppliers without Snowflake, and we price what crossing a region costs. To write tonight's policies by hand, <a href="b6-masking-row-access-and-recovery.html">builder session 6</a> is the hands-on version.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Leader session 4 of 6 · learn-snowflake-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="a3-roles-grants-and-who-sees-what.html">← Prev: Roles, grants and who sees what</a> &nbsp;·&nbsp; <a href="a5-sharing-without-copying.html">Next: Sharing without copying →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>

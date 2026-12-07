@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Builder session 4 of 8. Build Quillbank's constructed role hierarchy by hand: USERADMIN creates roles and users, SECURITYADMIN grants, future grants reach only new tables and the schema-level one wins, a managed access schema takes grant decisions from table owners, and secondary roles read but never create. Checked against the course's roles engine.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Building the role hierarchy - learn snowflake with phoebe">
+<meta property="og:description" content="Builder session 4 of 8. Six custom roles under SYSADMIN, four users, two future grants and a managed access schema, tested as each person, for about a seventh of a credit.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/courses/b4-building-the-role-hierarchy.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Building the role hierarchy - learn snowflake with phoebe">
+<meta name="twitter:description" content="Builder session 4 of 8. Roles, users, future grants, managed access and secondary roles, built and tested.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Builder session 4 · Building the role hierarchy - learn snowflake with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=1">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-snowflake-with-phoebe</a> / Builder session 4 of 8</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Snowflake with Phoebe · Builder track · Session 4 of 8</div>
+    <h1>Building the <span class="accent">role hierarchy</span></h1>
+    <p class="sub">Tonight Quillbank Outfitters, a constructed online outdoor-gear retailer, stops running everything as SYSADMIN. You create six custom roles and four people, roll the roles up to SYSADMIN, give the analysts a schema whose new tables they can read automatically, lock the finance schema so table owners cannot hand it out, and then log in as each person to watch the grants hold. Before you run a single GRANT, the course's roles engine has already checked the same model against 38 constructed requests.</p>
+    <div class="chip-row">
+      <span class="chip level">🟡 Core</span>
+      <span class="chip audience">Data engineers, analysts, platform builders</span>
+      <span class="chip audience">Trial account, a browser, Python 3.11</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Roles, future grants, secondary roles</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: build it, then test as four people</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Sessions 1 to 3 ran as SYSADMIN, which can do almost anything in the objects it owns. A real team needs roles that match jobs: someone loads, someone transforms, someone analyses, someone reads finance. Tonight builds Quillbank's fixed role model, the same one leader session 3 explained and the bench in builder session 8 tests. These pages were written without logging in, so every statement is shown, with "expected, your numbers will differ" for what comes back; the roles engine run really ran. Quillbank's roles, people and tables are constructed. Snowflake's facts were read at docs.snowflake.com on 7 December 2026.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="sf-budget">
+      <span class="sf-budget-k">Credit budget for this session · computed by the course's credits engine</span>
+      <span class="sf-budget-n">about 0.141 credits</span>
+      <p>About 10 test SELECTs as each persona on LEARN_WH, X-Small with auto-suspend at 60 seconds; CREATE ROLE, GRANT and SHOW run in cloud services, not on the warehouse. At first-generation (Gen1) rates that is about 0.42 USD at the Enterprise on-demand price of 3.00 USD per credit in AWS US East; a second-generation (Gen2) X-Small bills 1.35 times as much on AWS, about 0.191 credits. The workload is constructed; your own clicks will differ. Re-verify prices before delivery.</p>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> Quillbank's hierarchy live in your trial: LOADER, TRANSFORMER, ANALYST, FINANCE_ANALYST, DATA_SCIENTIST and SUPPLIER_SHARE_ADMIN under SYSADMIN; users ava, ben, chen and dee; two future grants that behave exactly as the docs say; a managed access schema; and four verdicts you checked by logging in as the person, each matching the course's roles engine, which agrees with Snowflake's documented rules on all 38 of its constructed cases.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers functional roles under SYSADMIN</span>
+      <h2>Who creates, who grants, who owns</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Snowflake splits the admin work across system roles on purpose. USERADMIN "is dedicated to user and role management only", SECURITYADMIN "can manage any object grant globally", and SYSADMIN creates warehouses and databases. Custom roles are built in that order and rolled up to SYSADMIN, because privileges of a role "are inherited by any roles above that role in the hierarchy". A role that is not rolled up is invisible to the admins above it.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 342" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Quillbank's constructed role hierarchy. ACCOUNTADMIN at the top holds SECURITYADMIN and SYSADMIN; SECURITYADMIN holds USERADMIN. SYSADMIN, highlighted, holds the five functional roles LOADER, TRANSFORMER, DATA_SCIENTIST, FINANCE_ANALYST and SUPPLIER_SHARE_ADMIN. TRANSFORMER and DATA_SCIENTIST each hold ANALYST. Built in order: USERADMIN creates roles and users, SECURITYADMIN grants with MANAGE GRANTS, SYSADMIN creates and owns the objects. Users: ava has ANALYST, ben has LOADER, TRANSFORMER and SYSADMIN, chen has DATA_SCIENTIST, dee has FINANCE_ANALYST.">
+        <defs>
+          <filter id="b4aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="107" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b4aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b4aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b4aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b4aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b4aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b4aA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .b4aW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .b4aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="b4aH" x="40" y="26">QUILLBANK'S ROLES (CONSTRUCTED): EVERY CUSTOM ROLE ROLLS UP TO SYSADMIN</text>
+
+        <g filter="url(#b4aSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="330" y="44" width="160" height="30" rx="8" transform="rotate(-0.5 410 59)" fill="#11567F" stroke="#11567F"/>
+          <path d="M410 76 L410 90 M95 90 L520 90 M95 90 L95 102 M520 90 L520 102"/>
+          <rect x="30" y="104" width="130" height="30" rx="8" transform="rotate(0.8 95 119)" fill="#DDF3FC"/>
+          <rect x="450" y="104" width="140" height="30" rx="8" transform="rotate(-0.8 520 119)" fill="#FF9F36"/>
+          <path d="M95 136 L95 162"/>
+          <rect x="30" y="164" width="130" height="30" rx="8" transform="rotate(-0.7 95 179)" fill="#DDF3FC"/>
+          <path d="M520 136 L520 160 M213 160 L773 160 M213 160 L213 182 M322 160 L322 182 M456 160 L456 182 M602 160 L602 182 M773 160 L773 182"/>
+          <rect x="170" y="184" width="86" height="30" rx="7" transform="rotate(1 213 199)" fill="#FFFFFF"/>
+          <rect x="264" y="184" width="116" height="30" rx="7" transform="rotate(-0.8 322 199)" fill="#FFFFFF"/>
+          <rect x="388" y="184" width="136" height="30" rx="7" transform="rotate(0.7 456 199)" fill="#FFFFFF"/>
+          <rect x="532" y="184" width="140" height="30" rx="7" transform="rotate(-0.9 602 199)" fill="#FFFFFF"/>
+          <rect x="680" y="184" width="186" height="30" rx="7" transform="rotate(0.6 773 199)" fill="#FFFFFF"/>
+          <path d="M322 216 L322 236 M456 216 L456 236 M322 236 L456 236 M405 236 L405 252"/>
+          <rect x="330" y="254" width="150" height="30" rx="7" transform="rotate(-0.6 405 269)" fill="#DDF3FC"/>
+        </g>
+
+        <text class="b4aW" x="346" y="64">ACCOUNTADMIN</text>
+        <text class="b4aL" x="40" y="124">SECURITYADMIN</text>
+        <text class="b4aL" x="486" y="124">SYSADMIN</text>
+        <text class="b4aL" x="40" y="184">USERADMIN</text>
+        <text class="b4aL" x="182" y="204">LOADER</text>
+        <text class="b4aL" x="276" y="204">TRANSFORMER</text>
+        <text class="b4aL" x="400" y="204">DATA_SCIENTIST</text>
+        <text class="b4aL" x="544" y="204">FINANCE_ANALYST</text>
+        <text class="b4aL" x="696" y="204">SUPPLIER_SHARE_ADMIN</text>
+        <text class="b4aL" x="374" y="274">ANALYST</text>
+        <text class="b4aA" x="30" y="232">BUILT IN THIS ORDER</text>
+        <text class="b4aS" x="30" y="252">1 USERADMIN: CREATE ROLE, CREATE USER</text>
+        <text class="b4aS" x="30" y="270">2 SECURITYADMIN: grants, holds MANAGE GRANTS</text>
+        <text class="b4aS" x="30" y="288">3 SYSADMIN: creates and owns the objects</text>
+        <text class="b4aA" x="520" y="244">USERS</text>
+        <text class="b4aS" x="520" y="262">ava: ANALYST</text>
+        <text class="b4aS" x="520" y="280">chen: DATA_SCIENTIST</text>
+        <text class="b4aS" x="520" y="298">dee: FINANCE_ANALYST</text>
+        <text class="b4aS" x="690" y="262">ben: LOADER,</text>
+        <text class="b4aS" x="690" y="280">TRANSFORMER, SYSADMIN</text>
+        <text class="b4aN" x="40" y="328">Every custom role rolls up to SYSADMIN, so the admin roles above it can see and manage what they own.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange box is the roll-up point; a custom role that skips it is invisible to ACCOUNTADMIN</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>Who runs which statement<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p><strong>USERADMIN</strong> "Is granted the CREATE USER and CREATE ROLE security privileges." It creates Quillbank's six roles and four users, and because it owns the roles it creates, it can also grant those roles to SYSADMIN, to each other and to the users.</p>
+        <p><strong>SECURITYADMIN</strong> "Is granted the MANAGE GRANTS security privilege to be able to modify any grant, including revoking it", and "Only the SECURITYADMIN and ACCOUNTADMIN system roles have the MANAGE GRANTS privilege." It grants USAGE and SELECT, defines the future grants and grants SYSADMIN itself to ben, a role USERADMIN does not own.</p>
+        <p><strong>SYSADMIN</strong> creates the database and schemas. Ownership follows the creator: "When an object is created, its ownership is set to the currently active primary role." Snowflake's recommended shape is the one in the figure, custom roles rolled up to SYSADMIN, and ACCOUNTADMIN kept for a small number of people, at least two, with MFA, never as anyone's default role and not used to create objects. ACCOUNTADMIN "encapsulates the SYSADMIN and SECURITYADMIN" roles, but it "is not a superuser role": it sees an object only if the role that owns it sits somewhere below it.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Theory lives elsewhere<span class="mini">1 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>These pages teach roles and grants as Snowflake implements them: its system roles, its inheritance, its future grants. Why role-based access control works, how it compares with attribute-based and discretionary models, and how to design roles from job functions in any platform are taught at <a href="https://phoebefu6.github.io/learn-data-access-control-with-phoebe/">Learn Data Access Control with Phoebe ↗</a>. Leader session 3, <a href="a3-roles-grants-and-who-sees-what.html">Roles, grants and who sees what</a>, covers the same model without SQL.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The role the admins could not see.</strong> A team lead creates a role for a contractor and grants it straight to the contractor's user, skipping SYSADMIN. Months later an audit asks ACCOUNTADMIN to list what the contractor's tables hold, and the answer is nothing, because ACCOUNTADMIN only sees objects whose owning role sits below it. The data was there all along; the hierarchy was broken. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers future grants and managed access schemas</span>
+      <h2>Grants for tables that do not exist yet</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Granting SELECT table by table does not survive a team that creates tables every week. Future grants fix that: "As new objects are created in the database or schema, the defined privileges are automatically granted to a specified role." Quillbank has two. FG1 gives ANALYST every future table in schema ANALYTICS.SALES; FG2 gives FINANCE_ANALYST every future table in the whole ANALYTICS database. Where both could apply, only one does, and a managed access schema adds a second rule about who may grant at all.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 326" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The ANALYTICS database with FG2, a database-level future grant of SELECT to FINANCE_ANALYST. Inside it, schema SALES with FG1, a schema-level future grant of SELECT to ANALYST; a new table PRODUCTS, highlighted, gets FG1 only and FG2 is ignored in that schema. Schema FINANCE is a managed access schema; its new table ORDER_LINES gets FG2, and its owner TRANSFORMER cannot grant on it; only SYSADMIN, the schema owner, or MANAGE GRANTS can. Four verdicts: ava selecting PRODUCTS is allowed, dee selecting PRODUCTS is denied, dee selecting ORDER_LINES is allowed, ben as TRANSFORMER granting on ORDER_LINES is denied.">
+        <defs>
+          <filter id="b4bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="109" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b4bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b4bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b4bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b4bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b4bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b4bA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .b4bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="b4bH" x="40" y="26">TWO FUTURE GRANTS, ONE WINNER PER SCHEMA, AND A SCHEMA THAT KEEPS ITS OWN KEYS</text>
+
+        <g filter="url(#b4bSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="40" width="490" height="250" rx="12" transform="rotate(-0.2 275 165)" fill="#EAF7FD"/>
+          <rect x="46" y="96" width="224" height="174" rx="10" transform="rotate(0.4 158 183)" fill="#FFFFFF"/>
+          <rect x="62" y="152" width="192" height="54" rx="8" transform="rotate(-0.8 158 179)" fill="#FF9F36"/>
+          <rect x="286" y="96" width="218" height="174" rx="10" transform="rotate(-0.4 395 183)" fill="#FFFFFF" stroke-dasharray="6 4"/>
+          <rect x="302" y="152" width="186" height="54" rx="8" transform="rotate(0.8 395 179)" fill="#DDF3FC"/>
+          <rect x="540" y="50" width="310" height="50" rx="8" transform="rotate(0.5 695 75)" fill="#DDF3FC"/>
+          <rect x="540" y="112" width="310" height="50" rx="8" transform="rotate(-0.5 695 137)" fill="#FFFFFF" stroke="#8A4500" stroke-dasharray="6 4"/>
+          <rect x="540" y="174" width="310" height="50" rx="8" transform="rotate(0.5 695 199)" fill="#DDF3FC"/>
+          <rect x="540" y="236" width="310" height="50" rx="8" transform="rotate(-0.5 695 261)" fill="#FFFFFF" stroke="#8A4500" stroke-dasharray="6 4"/>
+        </g>
+
+        <text class="b4bL" x="46" y="62">DATABASE ANALYTICS</text>
+        <text class="b4bS" x="46" y="80">FG2: SELECT on future tables in the database, to FINANCE_ANALYST</text>
+        <text class="b4bL" x="60" y="118">SCHEMA SALES</text>
+        <text class="b4bS" x="60" y="136">FG1: future tables, to ANALYST</text>
+        <text class="b4bL" x="74" y="176">PRODUCTS, created later</text>
+        <text class="b4bA" x="74" y="194">gets FG1 only</text>
+        <text class="b4bS" x="60" y="232">FG2 is ignored in this schema</text>
+        <text class="b4bL" x="300" y="118">SCHEMA FINANCE</text>
+        <text class="b4bS" x="300" y="136">WITH MANAGED ACCESS</text>
+        <text class="b4bL" x="314" y="176">ORDER_LINES</text>
+        <text class="b4bS" x="314" y="194">gets FG2</text>
+        <text class="b4bS" x="300" y="232">owner TRANSFORMER cannot grant</text>
+        <text class="b4bS" x="300" y="250">only SYSADMIN or MANAGE GRANTS</text>
+        <text class="b4bL" x="554" y="70">ava, ANALYST: SELECT PRODUCTS</text>
+        <text class="b4bS" x="554" y="88">allow: FG1 plus the USAGE chain (c01)</text>
+        <text class="b4bL" x="554" y="132">dee, FINANCE_ANALYST: SELECT PRODUCTS</text>
+        <text class="b4bS" x="554" y="150">deny: FG2 ignored where FG1 exists (c12)</text>
+        <text class="b4bL" x="554" y="194">dee: SELECT FINANCE.ORDER_LINES</text>
+        <text class="b4bS" x="554" y="212">allow: FG2, no schema-level grant (c11)</text>
+        <text class="b4bL" x="554" y="256">ben, TRANSFORMER: GRANT ORDER_LINES</text>
+        <text class="b4bS" x="554" y="274">deny: managed access (c17)</text>
+        <text class="b4bN" x="40" y="314">Verdicts from the course's roles engine on constructed cases; steps 5 and 6 reproduce them in your trial.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange table got one future grant, not two: the schema-level grant wins and the database-level one is ignored</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Future grants reach only new objects<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Three rules, all from Configuring access control and the GRANT reference. First, "Future grants only define the initial set of privileges granted on new objects of a specified type." Tables that already exist are untouched, and need <code>GRANT ... ON ALL TABLES IN SCHEMA</code>, where "Only objects that currently exist within the container are affected." Second, precedence: "When future grants are defined on the same object type for a database and a schema in the same database, the schema-level grants take precedence over the database level grants, and the database level grants are ignored." And "This behavior applies to privileges on future objects granted to one role or different roles", which is why dee, holding only FG2, cannot read a new table in ANALYTICS.SALES: FG1 exists there, so FG2 is ignored (case c12). Third, "The global MANAGE GRANTS privilege is required to grant privileges on future objects in a database", which is why step 3 runs as SECURITYADMIN.</p>
+        <p>Quillbank's third future grant shows the first rule biting. FG3 gives DATA_SCIENTIST SELECT on future tables in RAW.WEB, but it was made after <code>RAW.WEB.EVENTS</code> already existed. So chen cannot read EVENTS (case c34): the grant was for tables still to come. The fix is one <code>GRANT SELECT ON ALL TABLES IN SCHEMA RAW.WEB</code>, run once.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Managed access<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Normally the owner of a table can grant on it; Snowflake's best-practice page warns that "Object owners already possess the ability to grant access to any role, including broadly accessible roles such as PUBLIC." A managed access schema removes that: "With managed access schemas, object owners lose the ability to make grant decisions." Instead, "Only schema owners or a role with the MANAGE GRANTS privilege can grant privileges on objects in a managed access schema." It is one clause: <code>CREATE SCHEMA ... WITH MANAGED ACCESS</code>.</p>
+        <p>The roles engine's cases make the rule concrete for ANALYTICS.FINANCE, owned by SYSADMIN. dee, as FINANCE_ANALYST, cannot grant on ORDER_LINES (c14). ben, as TRANSFORMER, owns ORDER_LINES and still cannot grant on it with secondary roles off (c17). With secondary roles on, ben's grant succeeds, because his secondary SYSADMIN owns the schema (c18), and with SYSADMIN as his primary role it succeeds too (c19). Finance data stays a decision of the schema owner, whoever creates the tables.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The future grant that did nothing.</strong> A platform team adds a database-level future grant so finance can read every new table in the analytics database, and tests it on a new table in the sales schema. Access denied. Someone had added a schema-level future grant on sales for the analysts a year earlier, and where both exist the schema-level one wins and the database-level one is ignored. Nothing was broken; two correct grants met the precedence rule. The story is constructed; the rule is quoted above.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers secondary roles and database roles</span>
+      <h2>Secondary roles read, they do not create</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">ben holds three roles: LOADER, TRANSFORMER and SYSADMIN. In a session one of them is primary and the others can be active as secondary roles, so his privileges add up. Almost. "Authorization to execute CREATE &lt;object&gt; statements comes from the primary role only", while for any other action "any permission granted to any active primary or secondary role can be used to authorize the action." So ben can insert, read and grant through a secondary role, and still fail to create a table.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 302" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ben's session: primary role TRANSFORMER, the only role that can authorize CREATE; secondary roles ALL, meaning LOADER, SYSADMIN and TRANSFORMER again, which count for reading, writing and granting but never for creating. Four requests: INSERT into RAW.ORDERS.ORDERS is allowed because secondary LOADER owns the table, case c26; GRANT SELECT on ANALYTICS.FINANCE.ORDER_LINES is allowed because secondary SYSADMIN owns the managed schema, case c18; CREATE TABLE in RAW.ORDERS, highlighted, is denied because CREATE uses the primary role only, case c21; after USE ROLE LOADER the same CREATE TABLE is allowed, case c22.">
+        <defs>
+          <filter id="b4cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="113" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b4cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b4cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b4cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b4cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b4cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b4cW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .b4cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="b4cH" x="40" y="26">ONE SESSION, THREE ROLES: EVERY ROLE COUNTS EXCEPT WHEN YOU CREATE</text>
+
+        <g filter="url(#b4cSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="30" y="44" width="270" height="222" rx="12" transform="rotate(-0.4 165 155)" fill="#EAF7FD"/>
+          <rect x="46" y="80" width="238" height="50" rx="8" transform="rotate(0.6 165 105)" fill="#11567F" stroke="#11567F"/>
+          <rect x="46" y="146" width="238" height="106" rx="8" transform="rotate(-0.5 165 199)" fill="#DDF3FC"/>
+          <path d="M304 68 L356 68" marker-end="url(#b4cAr)"/>
+          <path d="M304 126 L356 126" marker-end="url(#b4cAr)"/>
+          <path d="M304 184 L356 184" marker-end="url(#b4cAr)"/>
+          <path d="M304 242 L356 242" marker-end="url(#b4cAr)"/>
+          <rect x="360" y="44" width="490" height="48" rx="8" transform="rotate(0.3 605 68)" fill="#FFFFFF"/>
+          <rect x="360" y="102" width="490" height="48" rx="8" transform="rotate(-0.3 605 126)" fill="#FFFFFF"/>
+          <rect x="360" y="160" width="490" height="48" rx="8" transform="rotate(0.3 605 184)" fill="#FF9F36"/>
+          <rect x="360" y="218" width="490" height="48" rx="8" transform="rotate(-0.3 605 242)" fill="#DDF3FC"/>
+        </g>
+
+        <text class="b4cL" x="46" y="66">ben's session</text>
+        <text class="b4cW" x="60" y="102">PRIMARY: TRANSFORMER</text>
+        <text class="b4cW" x="60" y="120">only it can CREATE</text>
+        <text class="b4cL" x="60" y="168">SECONDARY: ALL</text>
+        <text class="b4cS" x="60" y="188">LOADER, SYSADMIN</text>
+        <text class="b4cS" x="60" y="204">(and TRANSFORMER again)</text>
+        <text class="b4cS" x="60" y="224">read, write, grant: yes</text>
+        <text class="b4cS" x="60" y="240">create: never</text>
+        <text class="b4cL" x="374" y="64">INSERT INTO RAW.ORDERS.ORDERS</text>
+        <text class="b4cS" x="374" y="82">allow: secondary LOADER owns the table (c26)</text>
+        <text class="b4cL" x="374" y="122">GRANT SELECT on ANALYTICS.FINANCE.ORDER_LINES</text>
+        <text class="b4cS" x="374" y="140">allow: secondary SYSADMIN owns the managed schema (c18)</text>
+        <text class="b4cL" x="374" y="180">CREATE TABLE in RAW.ORDERS</text>
+        <text class="b4cL" x="374" y="198">deny: CREATE uses the primary role only (c21)</text>
+        <text class="b4cL" x="374" y="238">USE ROLE LOADER, then CREATE TABLE in RAW.ORDERS</text>
+        <text class="b4cS" x="374" y="256">allow: LOADER is now the primary role (c22)</text>
+        <text class="b4cN" x="40" y="290">Cases from the course's roles engine on the constructed fixture, where LOADER owns RAW.ORDERS.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange request is the one people expect to work: secondary roles never create</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Secondary roles read, they do not create<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>At login, "the user's default role and default secondary roles are activated as the session primary and secondary roles." The default for secondary roles changed in bundle 2024_08, generally enabled in March 2025: the user property DEFAULT_SECONDARY_ROLES now defaults to <code>('ALL')</code>, meaning "All roles that have been granted to the user." It grants nothing new: "Each role must still be granted explicitly to the user using the GRANT ROLE command". Within a session you switch with <code>USE SECONDARY ROLES ALL</code>, <code>USE SECONDARY ROLES NONE</code>, or a list of roles already granted to you.</p>
+        <p>The one rule to remember is the CREATE rule. The USE SECONDARY ROLES page says it again: "authorization to execute CREATE &lt;object&gt; statements to create objects is provided by the primary role." It matters for ownership too: the new object is owned by "the currently active primary role", so creating with the right primary role is also choosing the right owner. Masking policies that test <code>CURRENT_ROLE()</code> see the primary role only, which builder session 6 returns to.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Database roles<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A database role lives inside one database, which makes it the unit to grant through a share. Quillbank has one, <code>ANALYTICS.SALES_READER</code>, granted to DATA_SCIENTIST. The Overview of Access Control is firm: "Note that database roles cannot be activated directly in a session." and "Grant database roles to account roles, which can be activated in a session." So chen cannot <code>USE ROLE</code> it (case c36); she uses its privileges through DATA_SCIENTIST. Granting a database role to an account role "implicitly grants the USAGE privilege on the database", and account roles cannot be granted to database roles.</p>
+        <p>One part of the docs is unsettled on 7 December 2026: the GRANT DATABASE ROLE reference now lists a user as a possible grantee, while the overview still says database roles cannot be activated directly. These pages teach only the path both agree on, through an account role, and leave the other alone until the docs agree.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The table owned by the wrong role.</strong> An engineer with secondary roles on reads, writes and grants all day without noticing which role is primary. One afternoon she creates a staging table while her primary role happens to be a personal sandbox role, so the sandbox role owns it, and the nightly job, running as the transform role, cannot drop it. Secondary roles made every other action work and hid the one that did not. The story is constructed; the ownership and CREATE rules are quoted above.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Build it as three admins, test it as four people</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">Eight steps. Steps 1 to 6 and step 8 run in your trial: these pages could not log in, so the SQL is shown and the replies are what to look for, not copied output. To test as ava, dee and ben you log in as them, so set a password for each user yourself in the Snowsight user admin screen; no password appears on this page. Step 7 really ran: the course ran its roles engine on the same constructed model. In your trial, the objects from sessions 1 and 2 are owned by SYSADMIN, not LOADER; where that changes a verdict, the step says so.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 244" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five boxes in a row, the build order: USERADMIN creates roles, users and the role hierarchy; SYSADMIN creates ANALYTICS with schemas SALES and FINANCE, managed access; SECURITYADMIN, highlighted, grants USAGE and the two future grants; SYSADMIN creates PRODUCTS after the grants; test as ava, dee and ben, then suspend. Below, the course's roles engine checks 38 constructed cases and all 38 match the documented rules. Budget about 0.141 credits.">
+        <defs>
+          <filter id="b4dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="127" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b4dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b4dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b4dH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b4dL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b4dS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b4dA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .b4dN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="b4dH" x="40" y="26">THE ORDER MATTERS: SCHEMAS, THEN FUTURE GRANTS, THEN TABLES</text>
+
+        <g filter="url(#b4dSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="56" width="140" height="70" rx="10" transform="rotate(-1 110 91)" fill="#DDF3FC"/>
+          <path d="M182 91 L201 91" marker-end="url(#b4dAr)"/>
+          <rect x="205" y="56" width="140" height="70" rx="10" transform="rotate(0.8 275 91)" fill="#DDF3FC"/>
+          <path d="M347 91 L366 91" marker-end="url(#b4dAr)"/>
+          <rect x="370" y="56" width="140" height="70" rx="10" transform="rotate(-0.7 440 91)" fill="#FF9F36"/>
+          <path d="M512 91 L531 91" marker-end="url(#b4dAr)"/>
+          <rect x="535" y="56" width="140" height="70" rx="10" transform="rotate(0.9 605 91)" fill="#DDF3FC"/>
+          <path d="M677 91 L696 91" marker-end="url(#b4dAr)"/>
+          <rect x="700" y="56" width="140" height="70" rx="10" transform="rotate(-0.8 770 91)" fill="#EAF7FD"/>
+          <rect x="40" y="160" width="800" height="44" rx="10" transform="rotate(-0.2 440 182)" fill="url(#b4dHc)"/>
+          <rect x="52" y="168" width="690" height="28" rx="7" fill="#FFFFFF"/>
+        </g>
+
+        <text class="b4dA" x="40" y="48">IN YOUR TRIAL, SHOWN</text>
+        <text class="b4dL" x="52" y="82">USERADMIN</text>
+        <text class="b4dS" x="52" y="100">roles, users,</text>
+        <text class="b4dS" x="52" y="114">role hierarchy</text>
+        <text class="b4dL" x="217" y="82">SYSADMIN</text>
+        <text class="b4dS" x="217" y="100">ANALYTICS, SALES</text>
+        <text class="b4dS" x="217" y="114">FINANCE managed</text>
+        <text class="b4dL" x="382" y="82">SECURITYADMIN</text>
+        <text class="b4dA" x="382" y="100">USAGE and the</text>
+        <text class="b4dA" x="382" y="114">future grants</text>
+        <text class="b4dL" x="547" y="82">SYSADMIN</text>
+        <text class="b4dS" x="547" y="100">PRODUCTS, after</text>
+        <text class="b4dS" x="547" y="114">the grants</text>
+        <text class="b4dL" x="712" y="82">Test as people</text>
+        <text class="b4dS" x="712" y="100">ava, dee, ben</text>
+        <text class="b4dS" x="712" y="114">then SUSPEND</text>
+        <text class="b4dA" x="40" y="152">FROM THE COURSE'S ROLES ENGINE, REAL OUTPUT</text>
+        <text class="b4dL" x="64" y="187">38 constructed cases, 38 match the documented rules; six of them printed</text>
+        <text class="b4dN" x="40" y="232">Budget: about 0.141 credits for the test SELECTs; GRANT and SHOW run in cloud services, not on LEARN_WH.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange box runs before any table exists in ANALYTICS, so the future grants catch every one</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>As USERADMIN: roles, the hierarchy, users.</strong> USERADMIN owns the roles it creates, so it can grant them to SYSADMIN, to each other and to users. The users get no password here.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 1</span>USE ROLE USERADMIN;
+CREATE ROLE IF NOT EXISTS LOADER;
+CREATE ROLE IF NOT EXISTS TRANSFORMER;
+CREATE ROLE IF NOT EXISTS ANALYST;
+CREATE ROLE IF NOT EXISTS FINANCE_ANALYST;
+CREATE ROLE IF NOT EXISTS DATA_SCIENTIST;
+CREATE ROLE IF NOT EXISTS SUPPLIER_SHARE_ADMIN;
+
+GRANT ROLE ANALYST TO ROLE TRANSFORMER;
+GRANT ROLE ANALYST TO ROLE DATA_SCIENTIST;
+GRANT ROLE LOADER TO ROLE SYSADMIN;
+GRANT ROLE TRANSFORMER TO ROLE SYSADMIN;
+GRANT ROLE DATA_SCIENTIST TO ROLE SYSADMIN;
+GRANT ROLE FINANCE_ANALYST TO ROLE SYSADMIN;
+GRANT ROLE SUPPLIER_SHARE_ADMIN TO ROLE SYSADMIN;
+
+CREATE USER IF NOT EXISTS ava  DEFAULT_ROLE = ANALYST         DEFAULT_WAREHOUSE = LEARN_WH;
+CREATE USER IF NOT EXISTS ben  DEFAULT_ROLE = TRANSFORMER     DEFAULT_WAREHOUSE = LEARN_WH;
+CREATE USER IF NOT EXISTS chen DEFAULT_ROLE = DATA_SCIENTIST  DEFAULT_WAREHOUSE = LEARN_WH;
+CREATE USER IF NOT EXISTS dee  DEFAULT_ROLE = FINANCE_ANALYST DEFAULT_WAREHOUSE = LEARN_WH;
+GRANT ROLE ANALYST TO USER ava;
+GRANT ROLE LOADER TO USER ben;
+GRANT ROLE TRANSFORMER TO USER ben;
+GRANT ROLE DATA_SCIENTIST TO USER chen;
+GRANT ROLE FINANCE_ANALYST TO USER dee;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>One status line per statement: six roles created, seven role grants, four users created, five user grants.
+SHOW ROLES lists the six new roles with owner USERADMIN. A default role does not grant the role,
+which is why each user also gets a GRANT ROLE.</div>
+      </div>
+      <div class="step">
+        <p><strong>As SYSADMIN: the database and its two schemas.</strong> FINANCE is a managed access schema from the moment it exists.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 2</span>USE ROLE SYSADMIN;
+CREATE DATABASE IF NOT EXISTS ANALYTICS;
+CREATE SCHEMA IF NOT EXISTS ANALYTICS.SALES;
+CREATE SCHEMA IF NOT EXISTS ANALYTICS.FINANCE WITH MANAGED ACCESS;
+SHOW SCHEMAS IN DATABASE ANALYTICS;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>Rows for SALES, FINANCE and the built-in INFORMATION_SCHEMA and PUBLIC schemas, owned by SYSADMIN.
+The FINANCE row is the only one marked as managed access.</div>
+      </div>
+      <div class="step">
+        <p><strong>As SECURITYADMIN: USAGE, the warehouse and the future grants.</strong> Every schema object needs "USAGE or any other privilege on the container database and schema", so the USAGE chain comes first. LEARN_WH stands in for BI_WH and the rest in the trial. FINANCE_ANALYST gets USAGE on SALES on purpose, so that when dee is denied in step 5 the reason is the future-grant rule, not a missing USAGE.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 3</span>USE ROLE SECURITYADMIN;
+GRANT USAGE ON WAREHOUSE LEARN_WH TO ROLE ANALYST;
+GRANT USAGE ON WAREHOUSE LEARN_WH TO ROLE FINANCE_ANALYST;
+GRANT USAGE ON WAREHOUSE LEARN_WH TO ROLE TRANSFORMER;
+GRANT USAGE ON WAREHOUSE LEARN_WH TO ROLE DATA_SCIENTIST;
+
+GRANT USAGE ON DATABASE ANALYTICS       TO ROLE ANALYST;
+GRANT USAGE ON SCHEMA ANALYTICS.SALES   TO ROLE ANALYST;
+GRANT USAGE ON DATABASE ANALYTICS       TO ROLE FINANCE_ANALYST;
+GRANT USAGE ON SCHEMA ANALYTICS.SALES   TO ROLE FINANCE_ANALYST;
+GRANT USAGE ON SCHEMA ANALYTICS.FINANCE TO ROLE FINANCE_ANALYST;
+GRANT USAGE ON DATABASE ANALYTICS       TO ROLE TRANSFORMER;
+GRANT USAGE ON SCHEMA ANALYTICS.FINANCE TO ROLE TRANSFORMER;
+GRANT CREATE TABLE ON SCHEMA ANALYTICS.FINANCE TO ROLE TRANSFORMER;
+
+GRANT SELECT ON FUTURE TABLES IN SCHEMA ANALYTICS.SALES TO ROLE ANALYST;          -- FG1
+GRANT SELECT ON FUTURE TABLES IN DATABASE ANALYTICS     TO ROLE FINANCE_ANALYST;  -- FG2
+GRANT ROLE SYSADMIN TO USER ben;
+
+SHOW GRANTS TO ROLE ANALYST;
+SHOW FUTURE GRANTS IN SCHEMA ANALYTICS.SALES;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>SHOW GRANTS TO ROLE ANALYST: one row per privilege, USAGE on LEARN_WH, on ANALYTICS and on
+ANALYTICS.SALES, each with the role that granted it. No SELECT yet: no table exists.
+SHOW FUTURE GRANTS IN SCHEMA: one row, SELECT on future tables, to ANALYST.</div>
+      </div>
+      <div class="step">
+        <p><strong>As SYSADMIN: the first table in SALES, after the grants.</strong> The three rows are constructed products. Creating the table is what fires FG1.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 4</span>USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+CREATE OR REPLACE TABLE ANALYTICS.SALES.PRODUCTS (SKU VARCHAR, NAME VARCHAR, PRICE_USD NUMBER(9,2));
+INSERT INTO ANALYTICS.SALES.PRODUCTS VALUES
+  ('TENT-R2',  'Ridge 2P tent',        249.00),
+  ('STAKE-AL', 'Aluminium stakes',      12.50),
+  ('BOOT-TL',  'Trail low boot',       139.00);
+SHOW GRANTS ON TABLE ANALYTICS.SALES.PRODUCTS;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>Two rows of grants on PRODUCTS: OWNERSHIP to SYSADMIN, and SELECT to ANALYST from FG1.
+No SELECT to FINANCE_ANALYST: FG2 is ignored in a schema that has its own future grant.</div>
+      </div>
+      <div class="step">
+        <p><strong>Log in as ava, then as dee.</strong> Use a private browser window so your admin session stays open. Each runs two SELECTs.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 5, as ava then as dee</span>-- as ava (default role ANALYST)
+SELECT * FROM ANALYTICS.SALES.PRODUCTS;
+SELECT * FROM RAW.ORDERS.ORDERS;
+
+-- as dee (default role FINANCE_ANALYST)
+SELECT * FROM ANALYTICS.SALES.PRODUCTS;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>ava, PRODUCTS: the 3 constructed rows (case c01).
+ava, RAW.ORDERS.ORDERS: an error, no rows; ANALYST has no USAGE on RAW (the shape of c10).
+dee, PRODUCTS: an error, no rows; FG1 won, FG2 was ignored in SALES (case c12).</div>
+      </div>
+      <div class="step">
+        <p><strong>Log in as ben and test what secondary roles can and cannot do.</strong> ben's default role is TRANSFORMER and his secondary roles default to ALL. In your trial SYSADMIN, not LOADER, owns RAW.ORDERS, so the CREATE that fails here fails for the same reason as case c21: the owner is only a secondary role.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 6, as ben</span>-- primary TRANSFORMER, secondary ALL
+CREATE TABLE ANALYTICS.FINANCE.ORDER_LINES (ORDER_ID NUMBER, SKU VARCHAR, QTY NUMBER);
+CREATE TABLE RAW.ORDERS.SCRATCH (X NUMBER);
+
+USE SECONDARY ROLES NONE;
+GRANT SELECT ON TABLE ANALYTICS.FINANCE.ORDER_LINES TO ROLE ANALYST;
+
+USE ROLE SYSADMIN;
+GRANT SELECT ON TABLE ANALYTICS.FINANCE.ORDER_LINES TO ROLE ANALYST;
+USE ROLE TRANSFORMER;
+USE SECONDARY ROLES ALL;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>CREATE in FINANCE: succeeds; TRANSFORMER is primary and holds CREATE TABLE there, so it owns ORDER_LINES.
+CREATE in RAW.ORDERS: an error; the owner of RAW.ORDERS is only a secondary role (the rule of c21).
+GRANT with secondary roles off: an error; the owner cannot grant in a managed access schema (c17).
+GRANT as SYSADMIN, the schema owner: succeeds (c19). Then, as dee, ORDER_LINES is readable through FG2.</div>
+      </div>
+      <div class="step">
+        <p><strong>Check the same model with the course's roles engine.</strong> This step really ran: the course ran its roles engine on the constructed Quillbank fixture, Python 3.11.11, 7 December 2026. The engine is the course's, so there is nothing to install; the script asks for six verdicts and a score.</p>
+        <div class="prompt-box good"><span class="label">★ Step 7a · six verdicts, run by the course with its roles engine (Python 3.11.11)</span>"""Builder session 4, run locally: check the Quillbank grants with the course resolver's Python twin before
+running them in the trial. Prints the verdict for six persona requests."""
+import json, os, sys
+H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, H)
+import roles_eval as R
+D = json.load(open(os.path.join(H, "roles-fixture.json")))
+out = R.make(D)()
+for cid in ["c01", "c10", "c12", "c17", "c21", "c34"]:
+    c = next(x for x in D["cases"] if x["id"] == cid)
+    print(cid, c["user"], "as", c["primary"], c["action"], c["object"], "-&gt;", out["verdicts"][cid], "|", c["note"] or "")
+print("all cases:", out["scores"]["correct"], "of", len(D["cases"]), "match the documented rules")</div>
+        <div class="prompt-box good"><span class="label">★ Step 7b · python b4_roles.py (real output)</span>c01 ava as ANALYST SELECT ANALYTICS.SALES.PRODUCTS -&gt; allow | schema-level future grant FG1 plus the USAGE chain
+c10 ava as ANALYST SELECT RAW.ORDERS.ORDER_LINES -&gt; deny | SELECT granted, USAGE on RAW and RAW.ORDERS never granted
+c12 dee as FINANCE_ANALYST SELECT ANALYTICS.SALES.PRODUCTS -&gt; deny | FG1 on the schema makes FG2 ignored there
+c17 ben as TRANSFORMER GRANT SELECT ANALYTICS.FINANCE.ORDER_LINES -&gt; deny | TRANSFORMER owns the table, but the schema is managed access
+c21 ben as TRANSFORMER CREATE TABLE RAW.ORDERS -&gt; deny | secondary LOADER owns RAW.ORDERS, but CREATE uses the primary role only
+c34 chen as DATA_SCIENTIST SELECT RAW.WEB.EVENTS -&gt; deny | FG3 came after EVENTS was created; existing tables need GRANT ... ON ALL
+all cases: 38 of 38 match the documented rules</div>
+        <p>The same engine sits behind <a href="b8-the-credits-and-roles-bench.html#bench">the credits and roles bench</a> in builder session 8, with its break buttons: ignore role inheritance and 5 of the 38 cases go wrong, skip the USAGE chain and 2 do, let secondary roles create objects and 2 do.</p>
+      </div>
+      <div class="step">
+        <p><strong>Back as your admin user, stop the meter.</strong> The persona tests resumed LEARN_WH; suspend it by hand.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 8</span>USE ROLE SYSADMIN;
+ALTER WAREHOUSE LEARN_WH SUSPEND;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>"Statement executed successfully.", or a note that LEARN_WH is already suspended if a minute has passed.</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ The grant that ends the access model</span>GRANT ALL ON DATABASE ANALYTICS TO ROLE PUBLIC;
+-- PUBLIC is granted to every user and every role
+-- every future debate about who may see finance data is now moot</div>
+
+    <div class="callout tip">
+      <p><strong>Test as the person, not as the admin.</strong> A grant that looks right in SHOW GRANTS can still fail for a missing USAGE, a future grant that was ignored or a primary role that cannot create. Logging in as ava, dee and ben for ten minutes finds what an hour of reading grants does not.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 5</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Reproduce c34.</strong> As SECURITYADMIN grant DATA_SCIENTIST USAGE on RAW and RAW.WEB and a future grant of SELECT on tables in RAW.WEB. Log in as chen and try to read <code>RAW.WEB.EVENTS</code> from session 2. Then fix it with one GRANT ... ON ALL.</li>
+      <li><strong>Turn secondary roles off for ben.</strong> Set his DEFAULT_SECONDARY_ROLES to none, log in again, and list which of step 6's results change.</li>
+      <li><strong>Find a hole.</strong> Run <code>SHOW GRANTS TO ROLE PUBLIC</code> and write down anything you did not expect to see.</li>
+      <li><strong>Draw your own.</strong> Sketch your team's roles as a tree under SYSADMIN, as in Part 1. Circle any role granted straight to a user without rolling up.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and builder session 4 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">1 · ANALYTICS has a database-level future grant to FINANCE_ANALYST, and ANALYTICS.SALES has a schema-level one to ANALYST. A new table appears in SALES. Why can dee, as FINANCE_ANALYST, not read it?</p>
+      <button class="qopt" type="button">A · Future grants apply only to tables that existed when they were made</button>
+      <button class="qopt" type="button">B · FINANCE_ANALYST lacks the CREATE TABLE privilege</button>
+      <button class="qopt" type="button">C · Database-level future grants need Enterprise Edition</button>
+      <button class="qopt" type="button">D · The schema-level future grant takes precedence and the database-level one is ignored in that schema</button>
+      <p class="qwhy">Configuring access control: "the schema-level grants take precedence over the database level grants, and the database level grants are ignored", whether they target one role or different roles. Future grants do apply to new tables; that is their whole job.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">2 · ben's primary role is TRANSFORMER and his secondary roles are ALL, including the role that owns RAW.ORDERS. His CREATE TABLE in RAW.ORDERS fails. Why?</p>
+      <button class="qopt" type="button">A · CREATE statements are authorised by the primary role only</button>
+      <button class="qopt" type="button">B · Secondary roles are off by default</button>
+      <button class="qopt" type="button">C · RAW.ORDERS is a managed access schema</button>
+      <button class="qopt" type="button">D · ben has no warehouse</button>
+      <p class="qwhy">"Authorization to execute CREATE &lt;object&gt; statements comes from the primary role only." Every other action may use any active role, which is why ben can insert into the same schema's tables. Secondary roles default to ALL since bundle 2024_08.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">3 · In the managed access schema ANALYTICS.FINANCE, who can grant SELECT on a table?</p>
+      <button class="qopt" type="button">A · The role that owns the table</button>
+      <button class="qopt" type="button">B · Any role with SELECT on the table</button>
+      <button class="qopt" type="button">C · The schema owner, or a role with the MANAGE GRANTS privilege</button>
+      <button class="qopt" type="button">D · Only ACCOUNTADMIN</button>
+      <p class="qwhy">"Only schema owners or a role with the MANAGE GRANTS privilege can grant privileges on objects in a managed access schema." Table owners "lose the ability to make grant decisions"; SECURITYADMIN holds MANAGE GRANTS, so it is not only ACCOUNTADMIN.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">System roles, inheritance, ownership and the recommended hierarchy</span><span class="note">Overview of Access Control; Access control best practices, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Primary and secondary roles, DEFAULT_SECONDARY_ROLES</span><span class="note">Overview of Access Control; USE SECONDARY ROLES; bundle 2024_08 release note, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Future grants, precedence, GRANT ... ON ALL, MANAGE GRANTS</span><span class="note">Configuring access control; GRANT &lt;privileges&gt; ... TO ROLE, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Managed access schemas</span><span class="note">Configuring access control; Access control best practices, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Database roles</span><span class="note">Overview of Access Control; GRANT DATABASE ROLE, docs.snowflake.com, read 7 December 2026; the user-grantee question is left open</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">CREATE USER, DEFAULT_ROLE, GRANT ROLE</span><span class="note">CREATE USER; GRANT ROLE, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">The resolver output and its 38 cases</span><span class="note">Computed by the course's roles engine on constructed cases; real output, Python 3.11.11</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Quillbank's roles, users, products and the real-world stories</span><span class="note">Constructed</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Builder session 4 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Who does what</b><span>USERADMIN creates roles and users; SECURITYADMIN grants; SYSADMIN owns the objects.</span></div>
+      <div class="cheat-item"><b>Roll up</b><span>Every custom role granted to SYSADMIN, or ACCOUNTADMIN cannot see what it owns.</span></div>
+      <div class="cheat-item"><b>USAGE chain</b><span>A table needs USAGE on its database and schema too, plus a warehouse to query on.</span></div>
+      <div class="cheat-item"><b>Future grants</b><span>New objects only. Schema-level wins; database-level is ignored there. Existing: ON ALL.</span></div>
+      <div class="cheat-item"><b>Managed access</b><span>Only the schema owner or MANAGE GRANTS can grant. Table owners cannot.</span></div>
+      <div class="cheat-item"><b>Secondary roles</b><span>Default ALL. Count for everything except CREATE, which uses the primary role only.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>The roles are in place; now make data move on its own. Session 5 builds streams that record what changed, tasks that run on a schedule and dynamic tables that keep a query's result fresh, and prices how often they should refresh.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Builder session 4 of 8 · learn-snowflake-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="b3-sizing-and-the-query-profile.html">← Prev: Sizing and the query profile</a> &nbsp;·&nbsp; <a href="b5-streams-tasks-and-dynamic-tables.html">Next: Streams, tasks and dynamic tables →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>

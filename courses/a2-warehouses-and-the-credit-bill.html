@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Leader session 2 of 6. Warehouses and the credit bill: warehouse sizes and credits per hour, per-second billing with a 60-second minimum, auto-suspend, multi-cluster scaling, the cloud services 10% rule, storage and transfer, resource monitors and budgets, priced on a constructed Quillbank day.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Warehouses and the credit bill - learn snowflake with phoebe">
+<meta property="og:description" content="Leader session 2 of 6. On a constructed Quillbank day, auto-suspend 600 to 60 seconds takes one X-Small from 16.972 to 13.073 credits; never suspending costs 145.386. Enterprise credit 3.00 USD on demand, AWS US East; re-verify before delivery.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/courses/a2-warehouses-and-the-credit-bill.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Warehouses and the credit bill - learn snowflake with phoebe">
+<meta name="twitter:description" content="Leader session 2 of 6. Sizes, the 60-second minimum, auto-suspend, multi-cluster scaling, monitors and budgets.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Leader session 2 · Warehouses and the credit bill - learn snowflake with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=1">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-snowflake-with-phoebe</a> / Leader session 2 of 6</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Snowflake with Phoebe · Leader track · Session 2 of 6</div>
+    <h1>Warehouses and the <span class="accent">credit bill</span></h1>
+    <p class="sub">Most of a Snowflake bill is decided by four settings that fit on one line: the size of a warehouse, how long it waits before it suspends, how many clusters it may start, and what watches the spend. Tonight we price a whole constructed day for Quillbank Outfitters, a constructed online outdoor-gear retailer, and read what each setting does to it, using Snowflake's own billing rules and nothing we made up about them.</p>
+    <div class="chip-row">
+      <span class="chip level">🟢 Foundations</span>
+      <span class="chip audience">Data and AI leaders, managers, architects</span>
+      <span class="chip audience">No code, no account</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Sizes, suspend, scaling, the rest of the bill</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: Quillbank's warehouse plan</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Session 1 ended on one sentence: an X-Small warehouse costs 1 credit for each hour it runs, and each size up doubles that. Tonight that sentence meets a real day. A warehouse does not run in neat hours. It starts when a query arrives, bills a minute up front, runs by the second, then sits idle until a timer suspends it, and the idle part is often the larger share of the bill. Quillbank's day is constructed: 2,130 queries across loading, a nightly transform and the Monday-morning dashboards, priced by a credits meter that follows the rules on Snowflake's own pages. The meter's numbers are computed, not measured on a real account, and every one of them is labelled that way.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A one-page warehouse plan for Quillbank, or for your own team: one row per warehouse with its size, auto-suspend, cluster range, scaling policy and the monitor that watches it, plus three numbers to repeat in any budget meeting. On the constructed day, one X-Small warehouse for everything costs 16.972 credits with the default auto-suspend of 600 seconds, 13.073 credits at 60 seconds, and 145.386 credits when Quillbank's three warehouses never suspend (Enterprise credit 3.00 USD on demand in AWS US East, Snowflake Service Consumption Table, read 7 December 2026; re-verify before delivery).</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers sizes, credits per hour and the per-second meter</span>
+      <h2>A size is a rate, and the meter starts with a minute</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">A warehouse size is not a capacity you buy; it is a rate you pay while the warehouse runs. The Overview of warehouses page lists the first-generation (Gen1) rates: X-Small 1 credit an hour, Small 2, Medium 4, and so on, each size doubling, to 128 at 4X-Large and 512 at 6X-Large. Billing is "per-second billing (with a 60-second minimum each time the warehouse starts)". So two numbers decide a warehouse's cost: the rate of its size, and how many seconds, including the minimum minutes, it is running.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 314" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Left: eight stepped bars for the Gen1 warehouse sizes and their credits per hour: X-Small 1, Small 2, Medium 4, Large 8, X-Large 16, 2X-Large 32, 3X-Large 64, 4X-Large 128, each double the one before. Right: one start of a warehouse drawn as a timeline. The first 60 seconds, highlighted, are billed in full as a minimum; after that billing is per second. The documented example: a warehouse that runs 61 seconds, stops, restarts and runs under 60 seconds is billed 121 seconds, 60 plus 1 plus 60.">
+        <defs>
+          <filter id="a2aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a2aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a2aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a2aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a2aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a2aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a2aA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .a2aV { font: 800 16px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .a2aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a2aH" x="40" y="26">GEN1 CREDITS PER HOUR: EACH SIZE DOUBLES</text>
+        <text class="a2aS" x="40" y="44">bars drawn in equal steps; the number is the rate</text>
+
+        <g filter="url(#a2aSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="50" y="230" width="40" height="20" rx="4" fill="#DDF3FC"/>
+          <rect x="102" y="208" width="40" height="42" rx="4" fill="#DDF3FC"/>
+          <rect x="154" y="186" width="40" height="64" rx="4" fill="#29B5E8"/>
+          <rect x="206" y="164" width="40" height="86" rx="4" fill="#DDF3FC"/>
+          <rect x="258" y="142" width="40" height="108" rx="4" fill="#DDF3FC"/>
+          <rect x="310" y="120" width="40" height="130" rx="4" fill="#DDF3FC"/>
+          <rect x="362" y="98" width="40" height="152" rx="4" fill="#DDF3FC"/>
+          <rect x="414" y="76" width="40" height="174" rx="4" fill="#DDF3FC"/>
+          <rect x="500" y="60" width="350" height="200" rx="12" transform="rotate(-0.3 675 160)" fill="#FFFFFF"/>
+          <path d="M528 108 L528 122" marker-end="url(#a2aAr)"/>
+          <rect x="520" y="126" width="116" height="34" rx="6" transform="rotate(-0.8 578 143)" fill="#FF9F36"/>
+          <rect x="644" y="126" width="190" height="34" rx="6" transform="rotate(0.6 739 143)" fill="#DDF3FC"/>
+        </g>
+
+        <text class="a2aL" x="62" y="222">1</text>
+        <text class="a2aL" x="114" y="200">2</text>
+        <text class="a2aL" x="166" y="178">4</text>
+        <text class="a2aL" x="218" y="156">8</text>
+        <text class="a2aL" x="266" y="134">16</text>
+        <text class="a2aL" x="318" y="112">32</text>
+        <text class="a2aL" x="370" y="90">64</text>
+        <text class="a2aL" x="420" y="68">128</text>
+        <text class="a2aS" x="58" y="268">XS</text>
+        <text class="a2aS" x="114" y="268">S</text>
+        <text class="a2aS" x="166" y="268">M</text>
+        <text class="a2aS" x="220" y="268">L</text>
+        <text class="a2aS" x="268" y="268">XL</text>
+        <text class="a2aS" x="318" y="268">2XL</text>
+        <text class="a2aS" x="370" y="268">3XL</text>
+        <text class="a2aS" x="422" y="268">4XL</text>
+        <text class="a2aA" x="516" y="84">ONE START OF A WAREHOUSE, BILLED</text>
+        <text class="a2aS" x="520" y="102">start or resume</text>
+        <text class="a2aL" x="536" y="148">60 s minimum</text>
+        <text class="a2aL" x="660" y="148">then billed per second</text>
+        <text class="a2aS" x="520" y="186">Warehouse considerations, the docs' own example:</text>
+        <text class="a2aL" x="520" y="206">runs 61 s, stops, restarts, runs 30 s</text>
+        <text class="a2aV" x="520" y="230">billed 121 s = 60 + 1 + 60</text>
+        <text class="a2aS" x="520" y="250">each restart pays the 60 s minimum again</text>
+        <text class="a2aN" x="40" y="300">Gen1 rates from Overview of warehouses; 5XL is 256 and 6XL is 512, not drawn. Medium is TRANSFORM_WH.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange minute is paid on every start, so a warehouse that stops and starts often pays it many times</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>Per second, with a minute up front<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Understanding compute cost states the rule twice, once in each direction. "Each time a warehouse is started or resumed, the warehouse is billed for 1 minute's worth of usage based on the hourly rate in the Snowflake Service Consumption Table." And: "After 1 minute, all subsequent billing is per-second as long as the warehouse runs continuously." The Warehouse considerations page then gives the example every leader should be able to repeat: "If a warehouse runs for 61 seconds, shuts down, and then restarts and runs for less than 60 seconds, it is billed for 121 seconds (60 + 1 + 60)."</p>
+        <p>The same minute applies when you size up a running warehouse, but only to the extra capacity. "Each time a warehouse is resized to a larger size, the warehouse is billed for 1 minute's worth of usage; however, the number of credits billed are only for the additional compute resources that are provisioned." The docs' example: "resizing from Small to Medium results in billing charges for 1 minute's worth of 2 additional credits." Small is 2 credits an hour and Medium is 4, so the extra is 2.</p>
+        <p>What this means for a leader: the minimum is small on one start and large on a thousand. A warehouse that suspends quickly and then wakes for one tiny query every few minutes pays a full minute each time. That is why Part 2's auto-suspend setting is a trade, not a race to the lowest number.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Gen1, Gen2 and which one you get<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Snowflake now has a second generation of standard warehouses. The Gen2 page describes them as "built on top of faster underlying hardware and intelligent software optimizations". On the question that matters for the bill, which one a new warehouse gets, the docs disagree with themselves. The Gen2 page and the CREATE WAREHOUSE reference both say: "If you create a standard warehouse without specifying the GENERATION clause, Snowflake defaults to GENERATION = '2' (Gen2), unless Gen2 isn't available in your region." The Overview of warehouses page still says Gen2 warehouses "currently are not the default". We teach the Gen2 page and flag the Overview sentence as stale, as read on 7 December 2026.</p>
+        <p>Gen2 costs more per hour. The Service Consumption Table lists Gen2 at 1.35 times the Gen1 rate on AWS and Google Cloud (X-Small 1.35, Medium 5.4, 4X-Large 172.8) and 1.25 times on Azure (X-Small 1.25, Medium 5). There is no Gen2 5X-Large or 6X-Large. Snowflake publishes no single speed factor for Gen2, so these pages quote none: whether a Gen2 warehouse finishes a workload sooner by more than the 35% it costs extra is something to measure on your own queries, not to assume. Snowsight cannot set the generation: "You must specify them with SQL commands." Every rate on this page and on the bench is Gen1. Gen2 is fast-moving: re-verify before delivery.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The tile that refreshed every 45 seconds.</strong> A dashboard tile is set to refresh often, each refresh is a tiny query, and someone sets the warehouse to suspend after 30 seconds to save money. Now the warehouse suspends, resumes, pays its 60-second minimum, suspends again, all day. The fix is to change the refresh or the suspend timer, not to buy a bigger size. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers auto-suspend, multi-cluster and scale up versus out</span>
+      <h2>The idle tail and the Monday peak</h2>
+      <span class="tag concept">6 min live</span>
+    </div>
+    <p class="lede">Two settings decide most of the difference between a sensible bill and a surprising one. Auto-suspend decides how long a warehouse keeps billing after its last query, the idle tail. The cluster range decides what happens when many people arrive at once, the Monday peak: whether queries wait in a queue or Snowflake starts another cluster and bills it. A bigger size answers neither question; the docs say "warehouse resizing is not intended for handling concurrency issues".</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 352" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top: one warehouse over a constructed night. A block of running queries, then a highlighted idle tail that is still billed until auto-suspend fires, 600 seconds by default, then a dashed suspended stretch that costs no credits until the next query resumes it. Bottom: BI_WH, a Small multi-cluster warehouse with 1 to 3 clusters under the Standard policy, drawn as four columns: one cluster when it is quiet, three stacked clusters at the Monday peak, two while it eases, one again later. Small is 2 credits an hour per running cluster, so the peak bills 6 an hour.">
+        <defs>
+          <filter id="a2bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="12" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a2bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a2bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a2bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a2bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a2bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a2bA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .a2bB { font: 800 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #8A4500; }
+          .a2bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a2bH" x="40" y="26">ONE WAREHOUSE AFTER ITS LAST QUERY (CONSTRUCTED NIGHT)</text>
+
+        <g filter="url(#a2bSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="44" width="330" height="40" rx="8" transform="rotate(-0.4 205 64)" fill="url(#a2bHc)"/>
+          <rect x="390" y="44" width="200" height="40" rx="8" transform="rotate(0.5 490 64)" fill="#FF9F36"/>
+          <path d="M594 64 L606 64" marker-end="url(#a2bAr)"/>
+          <rect x="612" y="44" width="228" height="40" rx="8" transform="rotate(-0.4 726 64)" fill="#FFFFFF" stroke-dasharray="6 5"/>
+          <rect x="80" y="274" width="120" height="26" rx="6" transform="rotate(-0.6 140 287)" fill="#DDF3FC"/>
+          <rect x="260" y="274" width="120" height="26" rx="6" transform="rotate(0.5 320 287)" fill="#DDF3FC"/>
+          <rect x="260" y="244" width="120" height="26" rx="6" transform="rotate(-0.5 320 257)" fill="#29B5E8"/>
+          <rect x="260" y="214" width="120" height="26" rx="6" transform="rotate(0.6 320 227)" fill="#29B5E8"/>
+          <rect x="440" y="274" width="120" height="26" rx="6" transform="rotate(-0.5 500 287)" fill="#DDF3FC"/>
+          <rect x="440" y="244" width="120" height="26" rx="6" transform="rotate(0.6 500 257)" fill="#29B5E8"/>
+          <rect x="620" y="274" width="120" height="26" rx="6" transform="rotate(0.4 680 287)" fill="#DDF3FC"/>
+        </g>
+
+        <text class="a2bL" x="54" y="69">queries running, billed</text>
+        <text class="a2bL" x="404" y="69">idle, still billed</text>
+        <text class="a2bL" x="626" y="69">suspended, 0 credits</text>
+        <text class="a2bS" x="54" y="104">the work you wanted</text>
+        <text class="a2bS" x="392" y="104">600 s by default; 60 s on the bench</text>
+        <text class="a2bB" x="392" y="122">the idle tail</text>
+        <text class="a2bS" x="628" y="104">auto-resume on the next query</text>
+        <text class="a2bH" x="40" y="176">BI_WH, SMALL, 1 TO 3 CLUSTERS, STANDARD POLICY (CONSTRUCTED MORNING)</text>
+        <text class="a2bS" x="40" y="196">Standard starts a cluster "When a query is queued"; every running cluster bills at the Small rate</text>
+        <text class="a2bL" x="96" y="292">cluster 1</text>
+        <text class="a2bL" x="276" y="292">cluster 1</text>
+        <text class="a2bL" x="276" y="262">cluster 2</text>
+        <text class="a2bL" x="276" y="232">cluster 3</text>
+        <text class="a2bL" x="456" y="292">cluster 1</text>
+        <text class="a2bL" x="456" y="262">cluster 2</text>
+        <text class="a2bL" x="636" y="292">cluster 1</text>
+        <text class="a2bS" x="80" y="318">quiet: 2 an hour</text>
+        <text class="a2bS" x="260" y="318">Monday peak: 6 an hour</text>
+        <text class="a2bS" x="440" y="318">easing: 4 an hour</text>
+        <text class="a2bS" x="620" y="318">quiet again: 2 an hour</text>
+        <text class="a2bN" x="40" y="342">Rate x running clusters: the docs' own example is a Medium with 3 clusters at 12 credits an hour.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange stretch is billed and does no work; its length is one setting</figcaption>
+    </figure>
+
+    <p>Click the three settings and read the day's bill.</p>
+    <div id="sf-credits-mini"></div>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Auto-suspend: the setting that decides the idle bill<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>CREATE WAREHOUSE gives the default as "600 (the warehouse suspends automatically after 10 minutes of inactivity)". The timer is not exact to the second: "The background process that suspends a warehouse runs approximately every 30 seconds". And it can be switched off entirely: "Setting a 0 or NULL value means the warehouse never suspends." Snowflake's own advice in Warehouse considerations is "a low value (for example, 5 or 10 minutes or less)", because billing is per second.</p>
+        <p>The trade-off is the warehouse cache. Each warehouse keeps recently read data close to its compute, and "This cache is dropped when the warehouse is suspended, which might result in slower initial performance for some queries after the warehouse is resumed." A dashboard warehouse that suspends between every click gives up that cache; a nightly batch warehouse rarely needs it.</p>
+        <p>The mini meter above prices the constructed Quillbank day, 2,130 queries, on one X-Small warehouse doing everything. At the default 600 seconds the day costs 16.972 credits, 50.92 USD, and 52.0% of what is billed is idle time. At 60 seconds it costs 13.073 credits, 39.22 USD, with 37.7% idle. The third button is the anti-lever: Quillbank's three warehouses with auto-suspend 0, never suspending, cost 145.386 credits, 436.16 USD, and 92.3% of it is idle. Same queries, same answers. The full meter, with the size sweep and the break buttons, is on the <a href="b8-the-credits-and-roles-bench.html#bench">credits and roles bench</a>; all of these figures are computed on a constructed day, at 3.00 USD per Enterprise credit (re-verify before delivery).</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Scaling out: Standard against Economy<span class="mini">4 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A multi-cluster warehouse is an Enterprise feature. You give it a minimum and a maximum number of clusters; when they differ, Snowflake adds and removes clusters as load changes. Each running cluster bills at the size's rate: in the docs' example, "the maximum number of credits consumed per hour for a Medium-size multi-cluster warehouse with 3 clusters is 12 credits."</p>
+        <p>Two scaling policies decide when an extra cluster starts. Standard, the default, "Prevents/minimizes queuing by favoring starting additional clusters over conserving credits", and starts one "When a query is queued, or if Snowflake estimates the currently running clusters don't have enough resources". Economy "Conserves credits by favoring keeping running clusters fully-loaded", and starts a cluster "Only if the system estimates there's enough query load to keep the cluster busy for at least 6 minutes." The older Legacy policy is gone: "Legacy has been removed."</p>
+        <p>The bench prices both on the constructed day. With the batch on its own Medium and the dashboards on BI_WH, a Small from 1 to 3 clusters under Standard, the day costs 25.679 credits and the dashboards wait 0 seconds; BI_WH starts 154 times and peaks at 3 clusters. Under Economy the day costs 24.297 credits and the dashboards wait 11.8 seconds on average, 43 at most. Compare one X-Small for everything, where dashboard queries waited 928.4 seconds on average. Read the trade honestly: removing the wait costs credits, about 12.2 more than the batch-split rung's 13.440 (derived: 25.679 minus 13.440). The extra-cluster timings are modelled by the bench, not documented by Snowflake: it assumes 8 queries per cluster without slowdown and instant cluster start. Snowflake documents MAX_CONCURRENCY_LEVEL with a default of 8; the no-slowdown part is ours.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The warehouse left at the default over a long weekend.</strong> A team leaves its reporting warehouse at the default 600 seconds and goes home for a long weekend, sure that ten minutes of idle time cannot matter. But a monitoring dashboard on a wall screen refreshes every five minutes, so the warehouse never sits idle for ten minutes in a row and never suspends. Monday's bill shows three days of an always-on warehouse that answered one small query every five minutes. The default was not wrong; it assumed nobody kept knocking. The story is constructed.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers cloud services, storage, transfer, resource monitors and budgets</span>
+      <h2>The rest of the bill, and what can stop it</h2>
+      <span class="tag concept">4 min live</span>
+    </div>
+    <p class="lede">Warehouses are the line a leader can move most, but not the only one. Cloud services, the layer that signs people in and plans every query, is billed only on days it passes a threshold. Storage is billed on the bytes kept. Data transfer is billed only when data leaves the region. And two tools watch the spend: a resource monitor, which can stop warehouses, and a budget, which can only warn but sees more than warehouses.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top: the documented worked day of Understanding compute cost, November 1, as three bars. Warehouses used 100 credits. Cloud services used 20; the first 10, which is 10 percent of the warehouse credits and highlighted, are not billed, and the 10 above the line are billed. Storage is a separate line billed on average bytes kept per terabyte-month. The day bills 110 credits. Bottom: a resource monitor, created by ACCOUNTADMIN, watching only the warehouses LOAD_WH, TRANSFORM_WH and BI_WH, with Notify, Suspend and Suspend Immediately actions; beside it a budget, a monthly limit in credits that alerts only, and also sees Snowpipe, serverless tasks and AI services.">
+        <defs>
+          <filter id="a2cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="19" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a2cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a2cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a2cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a2cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a2cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a2cA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .a2cB { font: 800 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #8A4500; }
+          .a2cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a2cH" x="40" y="26">ONE DAY'S BILL, THE DOCS' WORKED DAY (NOV 1)</text>
+
+        <g filter="url(#a2cSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="230" y="52" width="300" height="28" rx="6" transform="rotate(-0.3 380 66)" fill="#29B5E8"/>
+          <rect x="230" y="100" width="30" height="28" rx="5" fill="#FF9F36"/>
+          <rect x="266" y="100" width="30" height="28" rx="5" fill="#FFFFFF"/>
+          <rect x="230" y="160" width="300" height="28" rx="6" transform="rotate(0.3 380 174)" fill="url(#a2cHc)"/>
+          <rect x="40" y="232" width="380" height="104" rx="12" transform="rotate(-0.3 230 284)" fill="#FFFFFF"/>
+          <rect x="56" y="294" width="100" height="28" rx="6" fill="#DDF3FC"/>
+          <rect x="166" y="294" width="130" height="28" rx="6" fill="#DDF3FC"/>
+          <rect x="306" y="294" width="100" height="28" rx="6" fill="#DDF3FC"/>
+          <rect x="460" y="232" width="380" height="104" rx="12" transform="rotate(0.3 650 284)" fill="#FFFFFF" stroke-dasharray="6 5"/>
+          <rect x="476" y="294" width="100" height="28" rx="6" fill="#DDF3FC"/>
+          <rect x="586" y="294" width="130" height="28" rx="6" fill="#DDF3FC"/>
+          <rect x="726" y="294" width="100" height="28" rx="6" fill="#DDF3FC"/>
+        </g>
+
+        <text class="a2cA" x="40" y="71">WAREHOUSES</text>
+        <text class="a2cA" x="40" y="119">CLOUD SERVICES</text>
+        <text class="a2cA" x="40" y="179">STORAGE</text>
+        <text class="a2cL" x="546" y="71">100 credits used, 100 billed</text>
+        <text class="a2cL" x="312" y="119">20 used: the first 10 are free, 10 billed</text>
+        <text class="a2cB" x="230" y="146">the 10% line: 10% of 100 = 10</text>
+        <text class="a2cL" x="546" y="179">average bytes kept, per TB-month</text>
+        <text class="a2cN" x="40" y="212">The day bills 110 credits for compute. Over Nov 1-4 the docs' table bills 413 of 448 used.</text>
+        <text class="a2cA" x="56" y="254">RESOURCE MONITOR (ACCOUNTADMIN ONLY)</text>
+        <text class="a2cS" x="56" y="274">warehouses only; Notify, Suspend, Suspend Immediately</text>
+        <text class="a2cL" x="68" y="313">LOAD_WH</text>
+        <text class="a2cL" x="178" y="313">TRANSFORM_WH</text>
+        <text class="a2cL" x="318" y="313">BI_WH</text>
+        <text class="a2cA" x="476" y="254">BUDGET (MONTHLY, IN CREDITS)</text>
+        <text class="a2cS" x="476" y="274">alerts only; also sees serverless and AI spend</text>
+        <text class="a2cL" x="488" y="313">Snowpipe</text>
+        <text class="a2cL" x="598" y="313">serverless tasks</text>
+        <text class="a2cL" x="738" y="313">AI services</text>
+        <text class="a2cN" x="40" y="362">A monitor can stop a warehouse; a budget can only tell you. Most teams need both.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange 10% is the part of cloud services you usually do not pay; the monitor beside it cannot see past warehouses</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>The 10% you usually do not pay<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Understanding compute cost sets the rule: "Usage for cloud services is charged only if the daily consumption of cloud services exceeds 10% of the daily usage of virtual warehouses." It is "calculated daily (in the UTC time zone)", and "Serverless compute does not factor into the 10% adjustment for cloud services." The page's worked table covers four days, 1 to 4 November: 400 credits of warehouse compute, 48 of cloud services, an adjustment of minus 35, and 413 credits billed. On a day when cloud services stay under the line, the adjustment equals what was used and nothing extra is billed. When cloud services are billed, the Consumption Table charges "4.4 Credits per hour of Cloud Services use."</p>
+        <p>On the constructed Quillbank day, cloud services use 1.316 credits on every rung of the bench. They are billed at 0 on every rung but one: the 60-second rung, whose warehouses use so little that its 10% line is 1.306 credits, so 0.010 is billed. That is the whole lesson in one number: cloud services become a line on the bill when warehouses get very lean or when something calls the services layer far more than it runs queries.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Monitors stop warehouses, budgets only warn<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Working with resource monitors is blunt about the boundary: "Resource monitors work for warehouses only. You can't use a resource monitor to track spending associated with serverless features and AI services." It continues: "To monitor credit consumption by these features, use a budget instead." Creating one is not a delegated task: "Only users with the ACCOUNTADMIN role can create a resource monitor". A monitor has a credit quota and actions at thresholds: Notify, Suspend, which lets running queries finish, and Suspend Immediately, which cancels them. Two details catch people: "Resource monitor limits do not take into account the daily 10% adjustment for cloud services", and monitors reset at midnight UTC.</p>
+        <p>A budget "defines a monthly spending limit on the compute costs for a Snowflake account or a custom group of Snowflake objects", and that limit "is used for alerting and notification purposes only". It cannot stop anything on its own, but it sees what a monitor cannot: serverless features such as Snowpipe and serverless tasks, and AI services. A budget can also call a stored procedure at a threshold, which is how teams wire a budget to an action.</p>
+        <p>The other two lines of the bill, from the Service Consumption Table for AWS US East: storage at 23 USD per TB per month on demand, on "the average number of on-disk bytes stored each day"; "Data transfers within the same region are free"; egress 20 USD per TB to another region on the same cloud and 90 USD per TB to another cloud or the internet. Re-verify before delivery.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The monitor that stayed green while the bill grew.</strong> A team sets a careful resource monitor on every warehouse and watches it stay well under quota. Meanwhile a new pipeline built on serverless tasks and an AI summarisation job double the month's credits. The monitor was working exactly as documented: it watches warehouses only. A budget would have sent the alert. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Quillbank's warehouse plan on one page</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">No account and no SQL. Take session 1's one-sheet and give every warehouse on it five decisions: size, auto-suspend, cluster range, scaling policy and the monitor that watches it. Quillbank's plan is the worked example; its rows are constructed, and every number in the boxes below comes from the bench's computed ladder for the constructed day, not from a real account.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 298" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A hand-drawn worksheet with five columns: warehouse, size, auto-suspend, clusters and policy, monitor. Four constructed rows for Quillbank. LOAD_WH, X-Small, 60 seconds, 1 cluster, one account monitor with Notify and Suspend. TRANSFORM_WH, Medium, 60 seconds, 1 cluster, same monitor. BI_WH, Small, 60 seconds, 1 to 3 clusters on the Standard policy, highlighted, same monitor. DS_WH, Snowpark-optimized Medium, 60 seconds, 1 cluster, same monitor. A note gives the bench result for moving the batch to its own Medium: 1,669 seconds instead of 5,786, and 13.440 credits for the day.">
+        <defs>
+          <filter id="a2dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="23" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a2dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a2dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a2dH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a2dL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a2dS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a2dW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a2dN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a2dH" x="40" y="26">QUILLBANK'S WAREHOUSE PLAN (CONSTRUCTED ROWS)</text>
+
+        <g filter="url(#a2dSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="40" width="800" height="32" rx="8" transform="rotate(-0.2 440 56)" fill="#11567F" stroke="#11567F"/>
+          <rect x="40" y="80" width="800" height="40" rx="6" transform="rotate(0.2 440 100)" fill="#FFFFFF"/>
+          <rect x="40" y="128" width="800" height="40" rx="6" transform="rotate(-0.2 440 148)" fill="#FFFFFF"/>
+          <rect x="40" y="176" width="800" height="40" rx="6" transform="rotate(0.2 440 196)" fill="#FFFFFF"/>
+          <rect x="446" y="182" width="180" height="28" rx="6" transform="rotate(-1.2 536 196)" fill="#FF9F36"/>
+          <rect x="40" y="224" width="800" height="40" rx="6" transform="rotate(-0.2 440 244)" fill="#FFFFFF"/>
+        </g>
+
+        <text class="a2dW" x="52" y="61">Warehouse</text>
+        <text class="a2dW" x="200" y="61">Size</text>
+        <text class="a2dW" x="340" y="61">Auto-suspend</text>
+        <text class="a2dW" x="456" y="61">Clusters, policy</text>
+        <text class="a2dW" x="644" y="61">Monitor</text>
+        <text class="a2dL" x="52" y="105">LOAD_WH</text>
+        <text class="a2dS" x="200" y="105">X-Small</text>
+        <text class="a2dS" x="340" y="105">60 s</text>
+        <text class="a2dS" x="456" y="105">1</text>
+        <text class="a2dS" x="644" y="105">one monitor: Notify, Suspend</text>
+        <text class="a2dL" x="52" y="153">TRANSFORM_WH</text>
+        <text class="a2dS" x="200" y="153">Medium</text>
+        <text class="a2dS" x="340" y="153">60 s</text>
+        <text class="a2dS" x="456" y="153">1</text>
+        <text class="a2dS" x="644" y="153">same monitor</text>
+        <text class="a2dL" x="52" y="201">BI_WH</text>
+        <text class="a2dS" x="200" y="201">Small</text>
+        <text class="a2dS" x="340" y="201">60 s</text>
+        <text class="a2dL" x="458" y="201">1 to 3, Standard</text>
+        <text class="a2dS" x="644" y="201">same monitor</text>
+        <text class="a2dL" x="52" y="249">DS_WH</text>
+        <text class="a2dS" x="200" y="249">Snowpark-opt. M</text>
+        <text class="a2dS" x="340" y="249">60 s</text>
+        <text class="a2dS" x="456" y="249">1</text>
+        <text class="a2dS" x="644" y="249">same monitor</text>
+        <text class="a2dN" x="40" y="288">Bench: batch on its own Medium runs 1,669 s instead of 5,786 s; the day costs 13.440 credits.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange cell is the decision that took the dashboard wait to zero on the bench</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>One row per kind of work.</strong> Copy the warehouses from session 1's sheet. If two kinds of work share one warehouse, write both on the row and circle it: sharing decides who waits for whom.</p>
+        <div class="prompt-box good"><span class="label">★ Quillbank's four rows</span>LOAD_WH       loading files as they land
+TRANSFORM_WH  the nightly transform batch
+BI_WH         the dashboards, Monday-morning peak
+DS_WH         Snowpark work for the data scientists</div>
+      </div>
+      <div class="step">
+        <p><strong>Size each one, and write why.</strong> Size by how long the slowest regular job may take, not by how important the team feels. The bench's size sweep runs Quillbank's batch alone at every size: the right size is where the next doubling stops buying much time.</p>
+        <div class="prompt-box good"><span class="label">★ The bench's size sweep for the batch (computed, constructed day)</span>XS   5,786 s   1.624 credits
+S    3,045 s   1.725 credits
+M    1,669 s   1.921 credits   &lt;- Quillbank picks Medium
+L      983 s   2.318 credits
+XL     639 s   3.107 credits
+4XL    337 s  14.116 credits   (the anti-lever)</div>
+      </div>
+      <div class="step">
+        <p><strong>Set auto-suspend.</strong> Start from Snowflake's own advice, "5 or 10 minutes or less", then ask whether the warehouse's cache matters. A batch warehouse can suspend fast; a dashboard warehouse may earn a longer tail.</p>
+        <div class="prompt-box good"><span class="label">★ What one setting did to the constructed day</span>one XS for everything, auto-suspend 600 s   16.972 credits   50.92 USD
+one XS for everything, auto-suspend 60 s    13.073 credits   39.22 USD
+batch moved to its own Medium, 60 s         13.440 credits   40.32 USD
+  batch runtime 1,669 s instead of 5,786 s
+(Enterprise 3.00 USD per credit, AWS US East; re-verify before delivery)</div>
+      </div>
+      <div class="step">
+        <p><strong>Give the peak warehouse a cluster range and a policy.</strong> Only the warehouse with many people arriving at once needs more than one cluster. Standard if waiting is the problem, Economy if the credits are.</p>
+        <div class="prompt-box good"><span class="label">★ BI_WH, Small, 1 to 3 clusters (computed, constructed day)</span>Standard   25.679 credits   dashboard wait 0 s
+Economy    24.297 credits   dashboard wait 11.8 s average, 43 s max
+compare: one XS for everything, dashboard wait 928.4 s average
+(extra-cluster timings are modelled by the bench)</div>
+      </div>
+      <div class="step">
+        <p><strong>Name the watcher.</strong> One resource monitor for the warehouses, created by ACCOUNTADMIN, and one budget for everything a monitor cannot see. Write who receives the alert.</p>
+        <div class="prompt-box good"><span class="label">★ Quillbank's watchers (constructed)</span>Resource monitor: all four warehouses, monthly quota,
+  Notify at 80%, Suspend at 100%           (ACCOUNTADMIN creates it)
+Budget: the account, monthly limit in credits,
+  email to the data platform lead          (alerts only; sees serverless and AI)</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ The plan that becomes a bill nobody can explain</span>one Large warehouse for everything
+AUTO_SUSPEND = 0 so it is always warm
+no resource monitor, no budget</div>
+
+    <div class="callout tip">
+      <p><strong>Read every lever as two numbers.</strong> A setting that cuts the wait almost always adds credits, and a setting that saves credits often adds wait. On the bench, the multi-cluster rung takes the dashboard wait from 928.4 seconds to 0 and the day from 13.440 to 25.679 credits. Put both numbers in front of whoever decides, and let them choose the trade on purpose.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 3</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Read your auto-suspend settings.</strong> Ask for every warehouse's auto-suspend value. Circle any set to 0 or NULL, and any above 600 seconds, and ask who chose it.</li>
+      <li><strong>Find your idle share.</strong> Ask your platform team what share of last month's warehouse credits ran with no query executing. If nobody knows, that is the finding.</li>
+      <li><strong>List your watchers.</strong> Which warehouses have a resource monitor, and is there a budget for the account? Write down what would happen tomorrow if a serverless job ran away.</li>
+      <li><strong>Play the bench.</strong> Open the <a href="b8-the-credits-and-roles-bench.html#bench">credits and roles bench</a>, click down the ladder, and write one sentence for each rung: what it saves and what it costs.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and leader session 2 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">1 · A warehouse runs for 61 seconds, suspends, then resumes and runs for 30 seconds. How many seconds is it billed?</p>
+      <button class="qopt" type="button">A · 91 seconds, exactly what it ran</button>
+      <button class="qopt" type="button">B · Two full minutes, 120 s</button>
+      <button class="qopt" type="button">C · 121 seconds: 60 + 1 for the first run, then 60 for the restart</button>
+      <button class="qopt" type="button">D · 3,600 seconds, because billing is by the hour</button>
+      <p class="qwhy">Every start or resume bills a 60-second minimum, then per second. The first run is 61 seconds; the restart is billed its full minute although it ran 30. Warehouse considerations gives exactly this case: "billed for 121 seconds (60 + 1 + 60)".</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">2 · Every Monday at nine, Quillbank's dashboards queue for minutes on BI_WH. Which setting addresses the queue?</p>
+      <button class="qopt" type="button">A · A multi-cluster range on BI_WH, so Snowflake starts another cluster when queries queue</button>
+      <button class="qopt" type="button">B · A bigger size for BI_WH, from Small to 2X-Large</button>
+      <button class="qopt" type="button">C · A shorter auto-suspend on BI_WH</button>
+      <button class="qopt" type="button">D · A resource monitor on BI_WH</button>
+      <p class="qwhy">Queuing at a peak is a concurrency problem, and "warehouse resizing is not intended for handling concurrency issues". Scaling out starts more clusters under the Standard policy "When a query is queued". Auto-suspend and monitors do not change how many queries run at once.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">3 · Quillbank's resource monitor stayed under quota all month, yet Snowpipe and an AI job doubled the credits. Why did the monitor not catch it?</p>
+      <button class="qopt" type="button">A · The monitor was created by SYSADMIN instead of ACCOUNTADMIN</button>
+      <button class="qopt" type="button">B · Monitors only count the cloud services 10%</button>
+      <button class="qopt" type="button">C · Monitors reset every hour</button>
+      <button class="qopt" type="button">D · Resource monitors work for warehouses only; serverless and AI spend needs a budget</button>
+      <p class="qwhy">"Resource monitors work for warehouses only. You can't use a resource monitor to track spending associated with serverless features and AI services." The docs' answer is a budget, which alerts on those too. Monitors reset at the start of their interval, monthly by default, not hourly.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Sizes, Gen1 rates, auto-suspend and auto-resume</span><span class="note">Overview of warehouses; CREATE WAREHOUSE, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The 121-second example, the cache trade-off, scale up versus out</span><span class="note">Warehouse considerations, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Multi-cluster warehouses, Standard and Economy policies</span><span class="note">Multi-cluster warehouses, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Gen2 warehouses and the default conflict</span><span class="note">Snowflake generation 2 standard warehouses; CREATE WAREHOUSE; Overview of warehouses, docs.snowflake.com, read 7 December 2026; re-verify before delivery</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Per-second billing, the minimum, resize charges, cloud services 10%</span><span class="note">Understanding compute cost, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Storage and data transfer</span><span class="note">Understanding overall cost; Understanding storage cost; Understanding data transfer cost, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Resource monitors and budgets</span><span class="note">Working with resource monitors; Monitor credit usage with budgets, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Credit, Gen2, storage and egress prices</span><span class="note">Snowflake Service Consumption Table, effective 3 December 2026, snowflake.com, read 7 December 2026; re-verify before delivery</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">The bench numbers for the Quillbank day</span><span class="note">Computed by the credits meter on a constructed day of 2,130 queries; not measured on a Snowflake account</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Extra-cluster timings</span><span class="note">Modelled: 8 queries per cluster without slowdown and instant cluster start are the bench's assumptions</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Quillbank Outfitters and the three real-world stories</span><span class="note">Constructed: a fictional retailer and composites of common patterns</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Leader session 2 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>The rate</b><span>XS 1 credit an hour, each size doubles. Gen2 is 1.35x on AWS and GCP, 1.25x on Azure.</span></div>
+      <div class="cheat-item"><b>The meter</b><span>Per second, with 60 seconds billed on every start or resume: 61 + stop + 30 = 121 s.</span></div>
+      <div class="cheat-item"><b>Auto-suspend</b><span>Default 600 s; 0 or NULL never suspends. Lower saves idle credits, costs the cache.</span></div>
+      <div class="cheat-item"><b>Peaks</b><span>Scale out with clusters, not up with size. Standard starts one when a query queues.</span></div>
+      <div class="cheat-item"><b>Cloud services</b><span>Billed only above 10% of the day's warehouse credits, counted daily in UTC.</span></div>
+      <div class="cheat-item"><b>Watchers</b><span>Monitors stop warehouses only; budgets alert on everything. Enterprise 3.00 USD a credit; re-verify.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>Every warehouse on tonight's plan answers to a role. Session 3 follows a request from a user through roles and grants to a table, finds the missing link when access is denied, and shows why handing an analyst ACCOUNTADMIN to unblock a report takes her from 7 privileges to 45.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Leader session 2 of 6 · learn-snowflake-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="a1-what-snowflake-is-to-a-data-team.html">← Prev: What Snowflake is to a data team</a> &nbsp;·&nbsp; <a href="a3-roles-grants-and-who-sees-what.html">Next: Roles, grants and who sees what →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/snowflake-credits.js?v=1"></script>
+<script src="../assets/snowflake-credits-data.js?v=1"></script>
+<script src="../assets/snowflake-roles.js?v=1"></script>
+<script src="../assets/snowflake-roles-data.js?v=1"></script>
+<script src="../assets/snowflake-bench.js?v=1"></script>
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>

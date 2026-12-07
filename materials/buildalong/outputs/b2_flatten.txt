@@ -1,0 +1,7 @@
+duckdb 2.0.1
+rows landed: 3
+[('s-101', '/cart'), ('s-101', '/tents/ridge-2p'), ('s-102', '/boots/trail-low')]
+('s-101', 'STAKE-AL', 2, Decimal('12.50'))
+('s-101', 'TENT-R2', 1, Decimal('249.00'))
+('s-101', 'TENT-R2', 1, Decimal('249.00'))
+item rows: 3 (the empty items array on s-102 produces no row, as FLATTEN does without OUTER => TRUE)
