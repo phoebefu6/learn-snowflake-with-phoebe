@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Leader session 3 of 6. Roles, grants and who sees what: privileges granted to roles, roles granted to users and to other roles, default deny, the USAGE chain on databases, schemas and warehouses, the system roles, Quillbank's constructed hierarchy, and why ACCOUNTADMIN is not a daily role.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Roles, grants and who sees what - learn snowflake with phoebe">
+<meta property="og:description" content="Leader session 3 of 6. A read needs a role path, the privilege, USAGE on the database and schema, and a warehouse. Granting ACCOUNTADMIN to one constructed analyst takes her from 7 privileges to 45.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/courses/a3-roles-grants-and-who-sees-what.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Roles, grants and who sees what - learn snowflake with phoebe">
+<meta name="twitter:description" content="Leader session 3 of 6. The grant path, the system roles, and why ACCOUNTADMIN is not a daily role.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Leader session 3 · Roles, grants and who sees what - learn snowflake with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=1">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-snowflake-with-phoebe</a> / Leader session 3 of 6</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Snowflake with Phoebe · Leader track · Session 3 of 6</div>
+    <h1>Roles, grants and <span class="accent">who sees what</span></h1>
+    <p class="sub">"Why can't she see the table?" is the most common access ticket a data team gets, and the answer is almost never a bug. In Snowflake nobody holds a privilege directly: privileges go to roles, roles go to people and to other roles, and a read succeeds only when an unbroken path runs from the person to the table, through the containers and onto a warehouse. Tonight we trace those paths for Quillbank Outfitters, a constructed online outdoor-gear retailer, find the missing link when one breaks, and see what the shortcut everyone reaches for actually does.</p>
+    <div class="chip-row">
+      <span class="chip level">🟡 Core</span>
+      <span class="chip audience">Data and AI leaders, managers, architects</span>
+      <span class="chip audience">No code, no account</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Paths, system roles, least privilege</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: Quillbank's access request form</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Session 2 gave every Quillbank warehouse a meter. Tonight every warehouse, database and table gets a gatekeeper. Snowflake starts from no access at all: a securable object is "An entity to which access can be granted. Unless allowed by a grant, access is denied." Quillbank's access model is constructed and fixed for every session: four users, ava the analyst, ben the engineer, chen the data scientist and dee in finance; six custom roles; and a managed access schema for finance. A role and grant resolver follows Snowflake's documented rules over 38 constructed access requests, and its verdicts, not our opinions, are the answers on this page.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> An access request form you can use on Monday: for each request, write the path from the person to the privilege, or name the missing link. Plus one sentence for the next time someone asks for ACCOUNTADMIN to unblock a report: on the bench, granting it to one constructed analyst flips 7 of her 10 test requests from deny to allow and takes her from 7 privileges on objects to 45.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers privileges to roles, roles to users and roles, default deny</span>
+      <h2>A path from the person to the privilege</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">The Overview of Access Control puts the model in one line: "Access privileges are assigned to roles, which are in turn assigned to users." Roles can also be granted to other roles, and that builds a hierarchy: "The privileges associated with a role are inherited by any roles above that role in the hierarchy." So a request is a path. Start at the person, follow the roles they hold and the roles those roles hold, and see whether the privilege is anywhere on the way. If it is not, the answer is no, because no grant means no access.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 364" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two requests in the constructed Quillbank account. Top, allowed: chen, a user, holds the role DATA_SCIENTIST, which holds ANALYST, which has SELECT on ANALYTICS.SALES.PRODUCTS through future grant FG1; the gates below are all open: USAGE on the database ANALYTICS, USAGE on the schema ANALYTICS.SALES, and USAGE on the warehouse BI_WH. Bottom, denied, bench case c10: ava holds ANALYST, which has SELECT on RAW.ORDERS.ORDER_LINES, but the highlighted gate is shut: no USAGE on the database RAW or the schema RAW.ORDERS. USAGE on BI_WH is open. The privilege exists and the read is still denied.">
+        <defs>
+          <filter id="a3aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a3aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a3aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a3aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a3aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a3aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a3aA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .a3aV { font: 800 16px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .a3aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a3aH" x="40" y="26">ONE READ NEEDS A ROLE PATH, THE PRIVILEGE, CONTAINER USAGE AND A WAREHOUSE</text>
+        <text class="a3aA" x="40" y="50">ALLOWED: chen reads ANALYTICS.SALES.PRODUCTS on BI_WH</text>
+
+        <g filter="url(#a3aSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="60" width="110" height="36" rx="8" transform="rotate(-0.8 95 78)" fill="#FFFFFF"/>
+          <path d="M152 78 L176 78" marker-end="url(#a3aAr)"/>
+          <rect x="180" y="60" width="150" height="36" rx="8" transform="rotate(0.6 255 78)" fill="#DDF3FC"/>
+          <path d="M332 78 L356 78" marker-end="url(#a3aAr)"/>
+          <rect x="360" y="60" width="120" height="36" rx="8" transform="rotate(-0.6 420 78)" fill="#DDF3FC"/>
+          <path d="M482 78 L506 78" marker-end="url(#a3aAr)"/>
+          <rect x="510" y="60" width="330" height="36" rx="8" transform="rotate(0.4 675 78)" fill="url(#a3aHc)"/>
+          <path d="M760 98 L760 120" marker-end="url(#a3aAr)"/>
+          <rect x="180" y="124" width="200" height="30" rx="7" transform="rotate(0.5 280 139)" fill="#FFFFFF"/>
+          <rect x="400" y="124" width="230" height="30" rx="7" transform="rotate(-0.5 515 139)" fill="#FFFFFF"/>
+          <rect x="650" y="124" width="190" height="30" rx="7" transform="rotate(0.5 745 139)" fill="#FFFFFF"/>
+          <rect x="40" y="216" width="110" height="36" rx="8" transform="rotate(0.8 95 234)" fill="#FFFFFF"/>
+          <path d="M152 234 L176 234" marker-end="url(#a3aAr)"/>
+          <rect x="180" y="216" width="150" height="36" rx="8" transform="rotate(-0.6 255 234)" fill="#DDF3FC"/>
+          <path d="M332 234 L356 234" marker-end="url(#a3aAr)"/>
+          <rect x="360" y="216" width="300" height="36" rx="8" transform="rotate(0.4 510 234)" fill="url(#a3aHc)"/>
+          <path d="M420 254 L420 268" marker-end="url(#a3aAr)"/>
+          <rect x="180" y="272" width="300" height="32" rx="7" transform="rotate(-0.6 330 288)" fill="#FF9F36"/>
+          <rect x="500" y="272" width="190" height="32" rx="7" transform="rotate(0.5 595 288)" fill="#FFFFFF"/>
+        </g>
+
+        <text class="a3aL" x="54" y="83">chen (user)</text>
+        <text class="a3aL" x="194" y="83">DATA_SCIENTIST</text>
+        <text class="a3aL" x="374" y="83">ANALYST</text>
+        <text class="a3aL" x="524" y="83">SELECT on ANALYTICS.SALES.PRODUCTS</text>
+        <text class="a3aS" x="40" y="114">the person</text>
+        <text class="a3aS" x="180" y="114">holds ANALYST</text>
+        <text class="a3aS" x="360" y="114">has SELECT via FG1</text>
+        <text class="a3aL" x="194" y="144">USAGE on ANALYTICS: yes</text>
+        <text class="a3aL" x="414" y="144">USAGE on ANALYTICS.SALES: yes</text>
+        <text class="a3aL" x="664" y="144">USAGE on BI_WH: yes</text>
+        <text class="a3aV" x="40" y="182">allow: an unbroken path and every gate open</text>
+        <text class="a3aA" x="40" y="206">DENIED: ava reads RAW.ORDERS.ORDER_LINES on BI_WH (bench case c10)</text>
+        <text class="a3aL" x="54" y="239">ava (user)</text>
+        <text class="a3aL" x="194" y="239">ANALYST</text>
+        <text class="a3aL" x="374" y="239">SELECT on RAW.ORDERS.ORDER_LINES</text>
+        <text class="a3aL" x="194" y="293">no USAGE on RAW or RAW.ORDERS</text>
+        <text class="a3aL" x="514" y="293">USAGE on BI_WH: yes</text>
+        <text class="a3aV" x="40" y="332">deny: the SELECT exists, but the container gate is shut</text>
+        <text class="a3aN" x="40" y="354">Default deny: "Unless allowed by a grant, access is denied." Inheritance runs upward only.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange gate is the missing link: a table privilege without USAGE on its database and schema reads nothing</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>Four things every read needs<span class="mini">4 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>When ava runs <code>SELECT</code> on a Quillbank table, four things must all be true, and every access ticket is one of them missing.</p>
+        <p><strong>1. The privilege on the object.</strong> SELECT on the table, from Access control privileges: "Enables executing a SELECT statement on a table". <strong>2. The containers.</strong> Configuring access control: "To operate on any object in a schema, a role must have USAGE or any other privilege on the container database and schema." That is why case c10 in the figure is denied: ANALYST was granted SELECT on RAW.ORDERS.ORDER_LINES, but never USAGE on RAW or RAW.ORDERS. <strong>3. A warehouse.</strong> Warehouse USAGE "Enables using a virtual warehouse and, as a result, executing queries on the warehouse." Ava can use BI_WH; the same query on TRANSFORM_WH is denied (case c05). <strong>4. A role path.</strong> The privilege can sit on any role ava holds or any role below it, because privileges "are inherited by any roles above that role in the hierarchy".</p>
+        <p>One role sits under everybody: PUBLIC, a "Pseudo-role that is automatically granted to every user and every role in your account." Whatever you grant to PUBLIC, every person in the account has. That makes it the right home for almost nothing.</p>
+        <p>The bench proves each rule by breaking it. Switch the resolver to "ignore inheritance" and 5 of its 38 cases come out wrong; "skip the USAGE chain" gets 2 wrong, c10 and c35. A rule that changes no verdict when broken would not be worth teaching. See the <a href="b8-the-credits-and-roles-bench.html#bench">credits and roles bench</a>.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Ownership: who created it owns it<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Every object has exactly one owning role: "Each securable object is owned by a single role, which by default is the role used to create the object." More precisely, "When an object is created, its ownership is set to the currently active primary role." OWNERSHIP "Grants the ability to drop, alter, and grant or revoke access to an object", so the owner decides who else gets in. That is Snowflake's discretionary half: "Each object has an owner, who can in turn grant access to that object."</p>
+        <p>The consequence for a leader: whichever role someone happened to be using when they created a table becomes its owner and its gatekeeper. If ben creates a table while using SYSADMIN, SYSADMIN owns it; if he used TRANSFORMER, TRANSFORMER does. Moving ownership afterwards is its own command, GRANT OWNERSHIP, which these pages do not teach; builder session 4 sets the role before every CREATE so the question never arises.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The SELECT grant that did nothing.</strong> An engineer grants an analyst's role SELECT on a raw table, closes the ticket, and the analyst reports the next morning that the table still "does not exist". Nothing is broken: the role has the table privilege but no USAGE on its database and schema, so the path stops at the container. The fix is two grants on the containers, and the lesson is to check all four things before closing a ticket. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers the system roles and Quillbank's hierarchy</span>
+      <h2>Five system roles, and where custom roles hang</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Every account starts with system-defined roles, and each one has a narrow job. ACCOUNTADMIN sits at the top and holds SYSADMIN and SECURITYADMIN. SYSADMIN builds things: warehouses, databases and the objects in them. SECURITYADMIN manages grants, and holds USERADMIN, which creates users and roles. PUBLIC sits under everyone. Quillbank's own roles, the ones people actually work in, are custom roles, and where they hang in this tree decides who can manage what they create.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 412" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The constructed Quillbank role hierarchy. ACCOUNTADMIN at the top holds SYSADMIN and SECURITYADMIN. SECURITYADMIN holds USERADMIN. SYSADMIN, highlighted, holds the five custom roles LOADER, TRANSFORMER, DATA_SCIENTIST, FINANCE_ANALYST and SUPPLIER_SHARE_ADMIN. TRANSFORMER and DATA_SCIENTIST each hold ANALYST. DATA_SCIENTIST also holds the database role ANALYTICS.SALES_READER. PUBLIC is granted to every user and every role. A line means the upper role holds the lower one and inherits its privileges.">
+        <defs>
+          <filter id="a3bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="12" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a3bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a3bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a3bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a3bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a3bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a3bW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a3bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a3bH" x="40" y="26">QUILLBANK'S ROLE HIERARCHY (CONSTRUCTED): CUSTOM ROLES ROLL UP TO SYSADMIN</text>
+
+        <g filter="url(#a3bSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="360" y="44" width="160" height="32" rx="8" transform="rotate(-0.5 440 60)" fill="#11567F" stroke="#11567F"/>
+          <path d="M440 78 L440 94 M270 94 L705 94 M270 94 L270 110 M705 94 L705 110"/>
+          <rect x="200" y="112" width="140" height="32" rx="8" transform="rotate(0.6 270 128)" fill="#FF9F36"/>
+          <rect x="620" y="112" width="170" height="32" rx="8" transform="rotate(-0.6 705 128)" fill="#DDF3FC"/>
+          <path d="M760 146 L775 168"/>
+          <rect x="710" y="170" width="130" height="32" rx="8" transform="rotate(0.5 775 186)" fill="#DDF3FC"/>
+          <path d="M270 146 L270 180 M80 180 L605 180 M80 180 L80 218 M185 180 L185 218 M310 180 L310 218 M445 180 L445 218 M605 180 L605 218"/>
+          <rect x="40" y="220" width="80" height="32" rx="7" transform="rotate(-0.8 80 236)" fill="#FFFFFF"/>
+          <rect x="130" y="220" width="110" height="32" rx="7" transform="rotate(0.7 185 236)" fill="#FFFFFF"/>
+          <rect x="250" y="220" width="120" height="32" rx="7" transform="rotate(-0.6 310 236)" fill="#FFFFFF"/>
+          <rect x="380" y="220" width="130" height="32" rx="7" transform="rotate(0.6 445 236)" fill="#FFFFFF"/>
+          <rect x="520" y="220" width="170" height="32" rx="7" transform="rotate(-0.5 605 236)" fill="#FFFFFF"/>
+          <path d="M185 254 L240 288 M300 254 L280 288 M330 254 L410 288"/>
+          <rect x="200" y="290" width="120" height="32" rx="7" transform="rotate(0.6 260 306)" fill="#29B5E8"/>
+          <rect x="350" y="290" width="190" height="32" rx="7" transform="rotate(-0.5 445 306)" fill="#FFFFFF" stroke-dasharray="5 4"/>
+          <rect x="40" y="348" width="800" height="30" rx="8" transform="rotate(-0.2 440 363)" fill="url(#a3bHc)"/>
+        </g>
+
+        <text class="a3bW" x="384" y="65">ACCOUNTADMIN</text>
+        <text class="a3bL" x="230" y="133">SYSADMIN</text>
+        <text class="a3bL" x="648" y="133">SECURITYADMIN</text>
+        <text class="a3bL" x="736" y="191">USERADMIN</text>
+        <text class="a3bS" x="560" y="164">holds MANAGE GRANTS</text>
+        <text class="a3bS" x="360" y="164">creates warehouses, databases</text>
+        <text class="a3bL" x="52" y="241">LOADER</text>
+        <text class="a3bL" x="140" y="241">TRANSFORMER</text>
+        <text class="a3bL" x="258" y="241">DATA_SCIENTIST</text>
+        <text class="a3bL" x="388" y="241">FINANCE_ANALYST</text>
+        <text class="a3bL" x="530" y="241">SUPPLIER_SHARE_ADMIN</text>
+        <text class="a3bL" x="230" y="311">ANALYST</text>
+        <text class="a3bL" x="364" y="311">ANALYTICS.SALES_READER</text>
+        <text class="a3bS" x="560" y="311">dashed: a database role</text>
+        <text class="a3bL" x="56" y="368">PUBLIC: granted to every user and every role</text>
+        <text class="a3bN" x="40" y="402">A line means the upper role holds the lower one and inherits its privileges.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange role is where every custom role must roll up, or nobody above can manage what it creates</figcaption>
+    </figure>
+
+    <p>Pick a request and read the path.</p>
+    <div id="sf-roles-mini"></div>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>What each system role is for<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The Overview of Access Control defines each one, and the definitions are narrower than most people assume.</p>
+        <table class="clean">
+          <tr><th>Role</th><th>In Snowflake's words</th><th>At Quillbank</th></tr>
+          <tr><td>ACCOUNTADMIN</td><td>"encapsulates the SYSADMIN and SECURITYADMIN system-defined roles"</td><td>two named people, for setup and billing</td></tr>
+          <tr><td>SECURITYADMIN</td><td>"can manage any object grant globally"; holds MANAGE GRANTS "to be able to modify any grant, including revoking it"</td><td>grant changes, through a ticket</td></tr>
+          <tr><td>USERADMIN</td><td>"dedicated to user and role management only"; holds CREATE USER and CREATE ROLE</td><td>creates ava, ben, chen, dee and their roles</td></tr>
+          <tr><td>SYSADMIN</td><td>"has privileges to create warehouses and databases (and other objects) in an account"</td><td>owns the databases and the managed access schema</td></tr>
+          <tr><td>PUBLIC</td><td>"automatically granted to every user and every role"</td><td>granted almost nothing</td></tr>
+        </table>
+        <p>One sentence corrects the most common belief about the top role: "Note that ACCOUNTADMIN is not a superuser role." It sees and manages objects only when the role that owns them sits somewhere under it in the hierarchy. Only SECURITYADMIN and ACCOUNTADMIN hold MANAGE GRANTS by default, which matters in the build-along: in Quillbank's managed access schema, only the schema owner or a MANAGE GRANTS role can grant.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Roll custom roles up to SYSADMIN<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>"Snowflake recommends creating a hierarchy of custom roles, with the top-most custom role assigned to the system role SYSADMIN". The reason is the line that follows in the docs: otherwise "the system administrators cannot manage the objects owned by the role." Access control best practices puts it more sharply: "By default, not even the ACCOUNTADMIN role can modify or drop objects created by a custom role."</p>
+        <p>Quillbank follows the advice: LOADER, TRANSFORMER, DATA_SCIENTIST, FINANCE_ANALYST and SUPPLIER_SHARE_ADMIN are all granted to SYSADMIN, and ANALYST sits under TRANSFORMER and DATA_SCIENTIST, so both of those roles can do whatever an analyst can. A custom role left floating outside the tree is the access equivalent of a warehouse that never suspends: nothing breaks today, and the cost arrives when someone has to clean up after it.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The role nobody could manage.</strong> A team lead creates a custom role for a project, never grants it to SYSADMIN, and the project builds dozens of tables while using it. When the project ends, the platform team, working as SYSADMIN and even as ACCOUNTADMIN, cannot drop the tables, because the owning role is outside their hierarchy. The fix is one grant of the role to SYSADMIN; the lesson is to make that grant part of creating any role. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers least privilege and why ACCOUNTADMIN is not a daily role</span>
+      <h2>ACCOUNTADMIN is a key, not a place to work</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Least privilege sounds like a slogan until you count what a shortcut grants. The bench counts it. Take ava, the constructed analyst, whose request to read RAW.ORDERS.CUSTOMERS is denied (case c03). The shortcut is to grant her ACCOUNTADMIN. It works: c03 flips to allow. It also flips six more of her ten test requests, and her privileges on objects go from 7 to 45. The one request it does not fix, creating a table, shows how Snowflake's primary and secondary roles divide the work.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 328" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two columns for the constructed analyst ava, from the bench's anti-lever. Before: ava with ANALYST has 7 privileges on objects; cases c01 and c02 are allowed, c03 reading RAW.ORDERS.CUSTOMERS is denied, c04, c05 and c07 to c10 are denied, c06 creating a table is denied; 2 of her 10 cases allowed. After ACCOUNTADMIN is granted to ava: 45 privileges on objects, highlighted; c03 is allowed, c04, c05 and c07 to c10 are allowed, 7 flips in all; c06 creating a table is still denied because CREATE uses the primary role only; 9 of 10 allowed.">
+        <defs>
+          <filter id="a3cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="19" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a3cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a3cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a3cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a3cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a3cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a3cA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .a3cV { font: 800 18px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .a3cB { font: 800 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #8A4500; }
+          .a3cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a3cH" x="40" y="26">THE BENCH'S ANTI-LEVER: GRANT ACCOUNTADMIN TO ava (CONSTRUCTED CASES)</text>
+
+        <g filter="url(#a3cSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="40" width="380" height="250" rx="12" transform="rotate(-0.3 230 165)" fill="#FFFFFF"/>
+          <rect x="56" y="106" width="49" height="22" rx="4" fill="#DDF3FC"/>
+          <path d="M424 165 L454 165" marker-end="url(#a3cAr)"/>
+          <rect x="460" y="40" width="380" height="250" rx="12" transform="rotate(0.3 650 165)" fill="#FFFFFF"/>
+          <rect x="476" y="106" width="315" height="22" rx="4" fill="#FF9F36"/>
+        </g>
+
+        <text class="a3cA" x="56" y="62">BEFORE: ava WORKING AS ANALYST</text>
+        <text class="a3cV" x="56" y="94">7 privileges on objects</text>
+        <text class="a3cS" x="56" y="152">c01, c02 read sales tables: allow</text>
+        <text class="a3cL" x="56" y="174">c03 read RAW.ORDERS.CUSTOMERS: deny</text>
+        <text class="a3cS" x="56" y="196">c04, c05, c07 to c10: deny</text>
+        <text class="a3cS" x="56" y="218">c06 CREATE TABLE in ANALYTICS.SALES: deny</text>
+        <text class="a3cL" x="56" y="254">2 of her 10 cases allowed</text>
+        <text class="a3cA" x="476" y="62">AFTER: ACCOUNTADMIN GRANTED TO ava</text>
+        <text class="a3cV" x="476" y="94">45 privileges on objects</text>
+        <text class="a3cS" x="476" y="152">c01, c02: allow, as before</text>
+        <text class="a3cL" x="476" y="174">c03 read RAW.ORDERS.CUSTOMERS: allow</text>
+        <text class="a3cS" x="476" y="196">c04, c05, c07 to c10: allow (7 flips in all)</text>
+        <text class="a3cB" x="476" y="218">c06 CREATE TABLE: still deny</text>
+        <text class="a3cS" x="476" y="254">9 of 10 allowed; CREATE uses the primary role only</text>
+        <text class="a3cN" x="40" y="316">Same person, same report. The grant fixed one request and handed her 38 more privileges.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange bar is what the shortcut actually granted: 45 privileges where one was missing</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>ACCOUNTADMIN: few people, never a default<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Access control best practices is unusually direct about the top role. "Assign this role only to a select/limited number of people in your organization." "Assign this role to at least two users", so one person's holiday does not lock the account. "All users assigned the ACCOUNTADMIN role should also be required to use multi-factor authentication (MFA) for login". "do not make ACCOUNTADMIN the default role for any users in the system". And it "should not be used to create objects in your account"; it is "intended for performing initial setup tasks in the system".</p>
+        <p>The bench shows why, with numbers. Granting ACCOUNTADMIN to ava flips case c03 from deny to allow, and with it c04, c05, c07, c08, c09 and c10: she can now read finance's order lines, run queries on the transform warehouse, switch to SYSADMIN and grant SELECT to other roles. Her privileges on objects go from 7 to 45. Only c06, creating a table in ANALYTICS.SALES, stays denied, and the reason is a rule worth knowing: "Authorization to execute CREATE &lt;object&gt; statements comes from the primary role only." Ava's primary role is still ANALYST; ACCOUNTADMIN arrives as a secondary role, which counts for reading and granting but not for creating. The right fix for c03 was one grant path to one table, or a masked view of it, which is session 4. Try it on the <a href="b8-the-credits-and-roles-bench.html#bench">credits and roles bench</a>; the cases are constructed, the rules are Snowflake's.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Where the theory lives<span class="mini">1 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Snowflake combines two classic models: discretionary access control, where "Each object has an owner, who can in turn grant access to that object", and role-based access control, where "Access privileges are assigned to roles, which are in turn assigned to users." The general theory, how RBAC, DAC and attribute-based models compare, how to design roles around jobs, and how to run access reviews, belongs to its own pages: <a href="https://phoebefu6.github.io/learn-data-access-control-with-phoebe/">Learn Data Access Control with Phoebe ↗</a>. These pages stay with how Snowflake implements it.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The analyst who got ACCOUNTADMIN to unblock a Friday report.</strong> At five on a Friday an analyst cannot read a customer table, the report is due, and the one admin still online grants her ACCOUNTADMIN "just for tonight". The report ships. Nobody revokes the grant, and three months later an access review finds an analyst who can read finance tables, grant access to anyone, and switch into SYSADMIN. Nothing bad happened; the exposure simply sat there for a quarter. The story is constructed; the bench's anti-lever is the same move on constructed cases.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Quillbank's access request form</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">No account and no SQL. An access request form with three columns: the request, the path from the person to the privilege or the missing link, and the verdict. Four of Quillbank's constructed requests are the worked example, and the verdicts are the bench resolver's, computed from Snowflake's documented rules. Work out each path before you read the box.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A hand-drawn access request form with three columns: request, path or missing link, verdict. Four constructed Quillbank rows. One: ava reads ANALYTICS.SALES.PRODUCTS on BI_WH; ANALYST has SELECT via future grant FG1 and USAGE on ANALYTICS, ANALYTICS.SALES and BI_WH; allow, case c01. Two: ava reads RAW.ORDERS.CUSTOMERS; missing: no SELECT on CUSTOMERS and no USAGE on RAW or RAW.ORDERS; deny, case c03. Three: dee reads ANALYTICS.FINANCE.ORDER_LINES; FINANCE_ANALYST has SELECT via future grant FG2 and USAGE on ANALYTICS, ANALYTICS.FINANCE and BI_WH; allow, case c11. Four, highlighted: dee grants SELECT on that table to ANALYST; missing: ANALYTICS.FINANCE is a managed access schema, so only its owner or a MANAGE GRANTS role can grant; deny, case c14.">
+        <defs>
+          <filter id="a3dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="23" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a3dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a3dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a3dH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a3dL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a3dS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a3dW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a3dN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a3dH" x="40" y="26">QUILLBANK'S ACCESS REQUEST FORM (CONSTRUCTED REQUESTS)</text>
+
+        <g filter="url(#a3dSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="40" width="800" height="32" rx="8" transform="rotate(-0.2 440 56)" fill="#11567F" stroke="#11567F"/>
+          <rect x="40" y="80" width="800" height="48" rx="6" transform="rotate(0.2 440 104)" fill="#FFFFFF"/>
+          <rect x="40" y="136" width="800" height="48" rx="6" transform="rotate(-0.2 440 160)" fill="#FFFFFF"/>
+          <rect x="40" y="192" width="800" height="48" rx="6" transform="rotate(0.2 440 216)" fill="#FFFFFF"/>
+          <rect x="40" y="248" width="800" height="48" rx="6" transform="rotate(-0.2 440 272)" fill="#FFFFFF"/>
+          <rect x="292" y="253" width="400" height="38" rx="6" transform="rotate(-0.6 492 272)" fill="#FF9F36"/>
+        </g>
+
+        <text class="a3dW" x="52" y="61">Request</text>
+        <text class="a3dW" x="304" y="61">Path, or the missing link</text>
+        <text class="a3dW" x="720" y="61">Verdict</text>
+        <text class="a3dL" x="52" y="100">ava reads ANALYTICS.SALES.PRODUCTS</text>
+        <text class="a3dS" x="52" y="117">on BI_WH</text>
+        <text class="a3dS" x="304" y="100">ANALYST: SELECT via future grant FG1</text>
+        <text class="a3dS" x="304" y="117">USAGE on ANALYTICS, ANALYTICS.SALES, BI_WH</text>
+        <text class="a3dL" x="720" y="108">allow, c01</text>
+        <text class="a3dL" x="52" y="156">ava reads RAW.ORDERS.CUSTOMERS</text>
+        <text class="a3dS" x="52" y="173">on BI_WH</text>
+        <text class="a3dS" x="304" y="156">missing: no SELECT on CUSTOMERS,</text>
+        <text class="a3dS" x="304" y="173">no USAGE on RAW or RAW.ORDERS</text>
+        <text class="a3dL" x="720" y="164">deny, c03</text>
+        <text class="a3dL" x="52" y="212">dee reads ANALYTICS.FINANCE.</text>
+        <text class="a3dS" x="52" y="229">ORDER_LINES on BI_WH</text>
+        <text class="a3dS" x="304" y="212">FINANCE_ANALYST: SELECT via future grant FG2</text>
+        <text class="a3dS" x="304" y="229">USAGE on ANALYTICS, ANALYTICS.FINANCE, BI_WH</text>
+        <text class="a3dL" x="720" y="220">allow, c11</text>
+        <text class="a3dL" x="52" y="268">dee grants SELECT on it</text>
+        <text class="a3dS" x="52" y="285">to ANALYST</text>
+        <text class="a3dL" x="304" y="268">missing: managed access schema;</text>
+        <text class="a3dL" x="304" y="285">only its owner or MANAGE GRANTS can grant</text>
+        <text class="a3dL" x="720" y="276">deny, c14</text>
+        <text class="a3dN" x="40" y="320">Verdicts are the bench resolver's, on constructed cases; the path column is what you write.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange cell is the denial that has nothing to do with dee's privileges: the schema takes grant decisions away from her</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Write the request as a sentence.</strong> Who, which action, which object by its full name, on which warehouse. A request without a warehouse cannot be answered, because the warehouse is one of the four things.</p>
+        <div class="prompt-box good"><span class="label">★ Request 1, written out</span>Who:        ava (default role ANALYST)
+Action:     SELECT
+Object:     ANALYTICS.SALES.PRODUCTS
+Warehouse:  BI_WH</div>
+      </div>
+      <div class="step">
+        <p><strong>Walk the four things in order.</strong> The privilege, the database, the schema, the warehouse, and the role path that carries each. Stop at the first one missing and write it down: that is the ticket.</p>
+        <div class="prompt-box good"><span class="label">★ Request 1, the path (bench verdict: allow, c01)</span>SELECT on PRODUCTS     ANALYST, via future grant FG1 on ANALYTICS.SALES
+USAGE on ANALYTICS     ANALYST
+USAGE on ANALYTICS.SALES  ANALYST
+USAGE on BI_WH         ANALYST
+role path              ava -&gt; ANALYST</div>
+      </div>
+      <div class="step">
+        <p><strong>Request 2: name the missing link, not the fix.</strong> Ava asks to read RAW.ORDERS.CUSTOMERS. The form records what is missing; whether to grant it is a separate decision, and session 4 offers a better answer than a raw grant for a table with customer emails in it.</p>
+        <div class="prompt-box good"><span class="label">★ Request 2, the missing links (bench verdict: deny, c03)</span>SELECT on CUSTOMERS    missing: no role ava holds has it
+USAGE on RAW           missing
+USAGE on RAW.ORDERS    missing
+USAGE on BI_WH         ANALYST
+Decision for the owner: a masked view, not a raw grant (session 4)</div>
+      </div>
+      <div class="step">
+        <p><strong>Request 3: dee reads finance's order lines.</strong> FINANCE_ANALYST's SELECT comes from a database-level future grant, FG2, on ANALYTICS. FINANCE has no schema-level future grant of its own, so FG2 is not overridden there.</p>
+        <div class="prompt-box good"><span class="label">★ Request 3, the path (bench verdict: allow, c11)</span>SELECT on ORDER_LINES     FINANCE_ANALYST, via future grant FG2 on ANALYTICS
+USAGE on ANALYTICS        FINANCE_ANALYST
+USAGE on ANALYTICS.FINANCE FINANCE_ANALYST
+USAGE on BI_WH            FINANCE_ANALYST
+role path                 dee -&gt; FINANCE_ANALYST</div>
+      </div>
+      <div class="step">
+        <p><strong>Request 4: dee wants to share the table with the analysts.</strong> Reading a table does not make you its gatekeeper, and in a managed access schema even the table's owner is not. "With managed access schemas, object owners lose the ability to make grant decisions." Only the schema owner, SYSADMIN at Quillbank, or a role with MANAGE GRANTS can grant here.</p>
+        <div class="prompt-box good"><span class="label">★ Request 4, the missing link (bench verdict: deny, c14)</span>GRANT SELECT ON ANALYTICS.FINANCE.ORDER_LINES TO ROLE ANALYST
+  asked by:   dee, as FINANCE_ANALYST
+  schema:     ANALYTICS.FINANCE, managed access, owned by SYSADMIN
+  missing:    schema ownership or MANAGE GRANTS
+Route:        a ticket to SECURITYADMIN, with finance's approval</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ The form that closes every ticket in one line</span>Request:  ava cannot read RAW.ORDERS.CUSTOMERS
+Fix:      just give her ACCOUNTADMIN
+Result:   7 privileges become 45, and nobody revokes it</div>
+
+    <div class="callout tip">
+      <p><strong>Close a ticket with the path, not with "done".</strong> When an access request is granted, write the path into the ticket: which role, which grant, which containers, which warehouse. The next person who audits that access can then check it in a minute, and the next person who asks for the same access gets the same, smallest answer.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 4</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Count your ACCOUNTADMINs.</strong> Ask who holds ACCOUNTADMIN, whether it is anyone's default role, and whether each holder signs in with MFA. The docs' answer is at least two, few, never default, always MFA.</li>
+      <li><strong>Find a floating role.</strong> Ask whether every custom role rolls up to SYSADMIN. A role that does not is one whose objects your admins cannot manage.</li>
+      <li><strong>Read one ticket with the form.</strong> Take the last access request your team closed and write its path in the three columns. If you cannot, the ticket was closed without one.</li>
+      <li><strong>Play the resolver.</strong> On the <a href="b8-the-credits-and-roles-bench.html#bench">credits and roles bench</a>, switch on the ACCOUNTADMIN anti-lever and read which of ava's cases flip, then try the three break buttons.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and leader session 3 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">1 · Ava's role has SELECT on RAW.ORDERS.ORDER_LINES, and BI_WH is hers to use, yet her query is denied. What else does a read need?</p>
+      <button class="qopt" type="button">A · OWNERSHIP of the table</button>
+      <button class="qopt" type="button">B · USAGE, or any other privilege, on the database RAW and the schema RAW.ORDERS</button>
+      <button class="qopt" type="button">C · The ACCOUNTADMIN role</button>
+      <button class="qopt" type="button">D · A grant to PUBLIC</button>
+      <p class="qwhy">"To operate on any object in a schema, a role must have USAGE or any other privilege on the container database and schema." This is bench case c10: the table privilege exists and the container gate is shut. Ownership and ACCOUNTADMIN are far more than the read needs.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">2 · Is ACCOUNTADMIN a superuser that can see and change every object in the account?</p>
+      <button class="qopt" type="button">A · Yes, it holds every privilege by definition</button>
+      <button class="qopt" type="button">B · Yes, but only with MFA switched on</button>
+      <button class="qopt" type="button">C · Only for objects in managed access schemas</button>
+      <button class="qopt" type="button">D · No: it manages objects only when their owning role sits under it in the hierarchy</button>
+      <p class="qwhy">"Note that ACCOUNTADMIN is not a superuser role." And "By default, not even the ACCOUNTADMIN role can modify or drop objects created by a custom role" that is outside its hierarchy, which is why custom roles should roll up to SYSADMIN.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">3 · On the bench, granting ACCOUNTADMIN to ava fixes her request c03. What does the anti-lever's second number count?</p>
+      <button class="qopt" type="button">A · Her privileges on objects, which go from 7 to 45</button>
+      <button class="qopt" type="button">B · The credits the grant costs per day</button>
+      <button class="qopt" type="button">C · The number of users who can now see her tables</button>
+      <button class="qopt" type="button">D · The tables she now owns</button>
+      <p class="qwhy">The resolver counts ava's privileges on objects before and after: 7 and 45. The same grant flips 7 of her 10 cases from deny to allow; only c06, creating a table, stays denied, because CREATE is authorised by the primary role only.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Roles, privileges, users, default deny, inheritance, PUBLIC, the system roles, ownership</span><span class="note">Overview of Access Control, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">SELECT, USAGE on databases, schemas and warehouses, OWNERSHIP, MANAGE GRANTS</span><span class="note">Access control privileges, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">USAGE on the container, managed access schemas</span><span class="note">Configuring access control, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">ACCOUNTADMIN guidance, custom roles under SYSADMIN</span><span class="note">Access control best practices, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Who holds MANAGE GRANTS, granting in managed access schemas</span><span class="note">GRANT &lt;privileges&gt; ... TO ROLE, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">The resolver's verdicts and the anti-lever</span><span class="note">Computed by the role and grant resolver on 38 constructed cases, following the rules read at source</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Quillbank Outfitters, its users, roles and the three real-world stories</span><span class="note">Constructed: a fictional retailer and composites of common patterns</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Leader session 3 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Default deny</b><span>"Unless allowed by a grant, access is denied." Privileges go to roles, roles to users.</span></div>
+      <div class="cheat-item"><b>Four things</b><span>The privilege, USAGE on the database and schema, USAGE on a warehouse, a role path.</span></div>
+      <div class="cheat-item"><b>Inheritance</b><span>A role holds every privilege of the roles granted to it. PUBLIC is under everyone.</span></div>
+      <div class="cheat-item"><b>System roles</b><span>SYSADMIN builds, SECURITYADMIN grants, USERADMIN creates users and roles.</span></div>
+      <div class="cheat-item"><b>ACCOUNTADMIN</b><span>Not a superuser. Few people, at least two, MFA, never a default, never to create objects.</span></div>
+      <div class="cheat-item"><b>The shortcut</b><span>ACCOUNTADMIN for one analyst on the bench: 7 privileges become 45. CREATE still needs the primary role.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>Request 2 is still open: ava needs customer data, and CUSTOMERS holds emails. Session 4 answers it without a copy: a masking policy that shows her the emails masked, a row access policy that limits rows, and the Time Travel, Fail-safe and clones that protect the data you keep.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Leader session 3 of 6 · learn-snowflake-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="a2-warehouses-and-the-credit-bill.html">← Prev: Warehouses and the credit bill</a> &nbsp;·&nbsp; <a href="a4-protecting-the-data-you-keep.html">Next: Protecting the data you keep →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/snowflake-credits.js?v=1"></script>
+<script src="../assets/snowflake-credits-data.js?v=1"></script>
+<script src="../assets/snowflake-roles.js?v=1"></script>
+<script src="../assets/snowflake-roles-data.js?v=1"></script>
+<script src="../assets/snowflake-bench.js?v=1"></script>
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>

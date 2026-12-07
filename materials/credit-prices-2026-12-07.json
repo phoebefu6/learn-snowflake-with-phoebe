@@ -1,0 +1,123 @@
+{
+  "retrieved": "2026-12-07",
+  "source": [
+    "https://www.snowflake.com/legal-files/CreditConsumptionTable.pdf",
+    "https://docs.snowflake.com/en/user-guide/warehouses-overview",
+    "https://docs.snowflake.com/en/user-guide/warehouses-gen2",
+    "https://docs.snowflake.com/en/user-guide/warehouses-snowpark-optimized"
+  ],
+  "consumption_table_effective": "2026-12-03",
+  "region": "US East (Northern Virginia)",
+  "cloud": "AWS",
+  "on_demand_usd_per_credit": {
+    "Standard": 2.0,
+    "Enterprise": 3.0,
+    "Business Critical": 4.0,
+    "VPS": 6.0
+  },
+  "storage_usd_per_tb_month": 23.0,
+  "warehouse_credits_per_hour": {
+    "gen1": {
+      "XS": 1,
+      "S": 2,
+      "M": 4,
+      "L": 8,
+      "XL": 16,
+      "2XL": 32,
+      "3XL": 64,
+      "4XL": 128,
+      "5XL": 256,
+      "6XL": 512
+    },
+    "gen2": {
+      "XS": 1.35,
+      "S": 2.7,
+      "M": 5.4,
+      "L": 10.8,
+      "XL": 21.6,
+      "2XL": 43.2,
+      "3XL": 86.4,
+      "4XL": 172.8,
+      "5XL": null,
+      "6XL": null
+    },
+    "gen2_azure": {
+      "XS": 1.25,
+      "S": 2.5,
+      "M": 5,
+      "L": 10,
+      "XL": 20,
+      "2XL": 40,
+      "3XL": 80,
+      "4XL": 160
+    },
+    "snowpark_optimized": {
+      "MEMORY_1X": {
+        "XS": 1.0,
+        "S": 2.0,
+        "M": 4.0,
+        "L": 8.0,
+        "XL": 16.0,
+        "2XL": 32.0,
+        "3XL": 64.0,
+        "4XL": 128.0
+      },
+      "MEMORY_1X_x86": {
+        "XS": 1.1,
+        "S": 2.2,
+        "M": 4.4,
+        "L": 8.8,
+        "XL": 17.6,
+        "2XL": 35.2,
+        "3XL": 70.4,
+        "4XL": 140.8
+      },
+      "MEMORY_16X": {
+        "M": 6.0,
+        "L": 12.0,
+        "XL": 24.0,
+        "2XL": 48.0,
+        "3XL": 96.0,
+        "4XL": 192.0,
+        "5XL": 384.0,
+        "6XL": 768.0
+      },
+      "MEMORY_16X_x86": {
+        "M": 6.25,
+        "L": 12.5,
+        "XL": 25.0,
+        "2XL": 50.0,
+        "3XL": 100.0,
+        "4XL": 200.0
+      },
+      "MEMORY_64X_preview": {
+        "L": 15.0,
+        "XL": 30.0,
+        "2XL": 60.0,
+        "3XL": 120.0,
+        "4XL": 240.0
+      },
+      "MEMORY_64X_x86_preview": {
+        "L": 16.0,
+        "XL": 32.0,
+        "2XL": 64.0,
+        "3XL": 128.0,
+        "4XL": 256.0
+      }
+    }
+  },
+  "billing_rules": {
+    "min_seconds_per_start_or_resume": 60,
+    "interactive_warehouse_min_minutes": 60,
+    "cloud_services_free_pct_of_daily_warehouse": 10,
+    "cloud_services_credits_per_hour": 4.4,
+    "serverless_compute_hour": "XS warehouse for one hour x feature multiplier"
+  },
+  "egress_usd_per_tb": {
+    "same_region": 0.0,
+    "same_cloud_other_region": 20.0,
+    "other_cloud_or_internet": 90.0
+  },
+  "tier": "S",
+  "notes": "re-verify before delivery; read from the Snowflake Service Consumption Table PDF effective 2026-12-03 (pricing page snowflake.com/en/pricing-options returned HTTP 403 and was not read). gen2 values are the AWS row of Table 1(b) (GCP identical, Azure in gen2_azure); Gen2 has no 5XL/6XL. Credits are now called Platform Credits. VPS also needs a separate annual deployment fee."
+}

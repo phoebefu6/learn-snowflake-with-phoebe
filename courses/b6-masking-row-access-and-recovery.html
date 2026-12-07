@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Builder session 6 of 8. Write a masking policy on Quillbank's customer emails and test it as two roles, filter sales rows by region with a row access policy and a mapping table, then undo an UPDATE without a WHERE using Time Travel, a zero-copy clone and UNDROP.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Masking, row access and recovery - learn snowflake with phoebe">
+<meta property="og:description" content="Builder session 6 of 8. A masking policy, a row access policy, and three ways back from a bad UPDATE, for about a fifth of a credit.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/courses/b6-masking-row-access-and-recovery.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Masking, row access and recovery - learn snowflake with phoebe">
+<meta name="twitter:description" content="Builder session 6 of 8. Masking, row access, Time Travel, clones and UNDROP, by hand.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Builder session 6 · Masking, row access and recovery - learn snowflake with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=1">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-snowflake-with-phoebe</a> / Builder session 6 of 8</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Snowflake with Phoebe · Builder track · Session 6 of 8</div>
+    <h1>Masking, row access and <span class="accent">recovery</span></h1>
+    <p class="sub">Tonight you guard Quillbank's data and then break it on purpose. A masking policy shows customer emails to finance and asterisks to everyone else, a row access policy hands each role only its region's orders, and then you run an UPDATE without a WHERE and get every value back three ways: by reading the past, by cloning it, and by undropping a table you deleted.</p>
+    <div class="chip-row">
+      <span class="chip level">🟠 Applied</span>
+      <span class="chip audience">Data engineers, analysts, platform builders</span>
+      <span class="chip audience">Trial account (Enterprise) and a browser</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Masking, row access, Time Travel</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: guard it, break it, bring it back</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Leader session 4 explained why these controls exist; tonight you type them. Everything on this page needs Snowflake, so every statement is in a box labelled "shown, run it in your trial worksheet" and every reply is described in a box labelled "expected, your numbers will differ". There is no local run tonight: nothing honest runs on a laptop here, because a policy only means something inside the engine that enforces it. For the concepts without the SQL, read <a href="a4-protecting-the-data-you-keep.html">leader session 4</a>. Quillbank Outfitters, its customers and their emails are constructed. Snowflake's facts were read at docs.snowflake.com on 7 December 2026.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="sf-budget">
+      <span class="sf-budget-k">Credit budget for this session · computed by the course's credits engine</span>
+      <span class="sf-budget-n">about 0.198 credits</span>
+      <p>About 20 queries testing masking, row access, AT and BEFORE, UNDROP and a clone on LEARN_WH, an X-Small warehouse with auto-suspend at 60 seconds, at first-generation (Gen1) rates: about 0.59 USD at the Enterprise on-demand price of 3.00 USD per credit in AWS US East. A second-generation (Gen2) X-Small bills 1.35 times as much on AWS: about 0.267 credits. The workload is constructed; your own pace will differ. Re-verify prices before delivery.</p>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A masking policy on RAW.ORDERS.CUSTOMERS.EMAIL that you have watched return a real address to FINANCE_ANALYST and asterisks to ANALYST, a row access policy on ANALYTICS.SALES.ORDERS driven by a mapping table, an orders table you broke and repaired from its own past, and a clone you dropped and brought back.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers a masking policy on EMAIL</span>
+      <h2>One column, two answers, same SQL</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">"Dynamic Data Masking is a Column-level Security feature that uses masking policies to selectively mask plain-text data." You write the policy once as a small function: it receives the column's value and returns either that value or a mask. Then you attach it to the column. From that moment every query against EMAIL, from any role, in any tool, goes through the policy. The table itself is untouched; the rewrite happens at query time.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 294" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A query SELECT EMAIL from any role reaches the masking policy EMAIL_MASK, which asks IS_ROLE_IN_SESSION of FINANCE_ANALYST, highlighted. If true, the real value comes back, for example k.ito at example.com; if false, nine asterisks. Below, the contrast: CURRENT_ROLE IN FINANCE_ANALYST checks the primary role only and ignores inherited and secondary roles; IS_ROLE_IN_SESSION counts primary, inherited and secondary roles.">
+        <defs>
+          <filter id="b6aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="73" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="b6aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b6aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b6aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b6aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b6aM { font: 600 11px ui-monospace, Menlo, monospace; fill: #10222E; }
+          .b6aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b6aI { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+        </style>
+
+        <text class="b6aH" x="40" y="26">A MASKING POLICY REWRITES ONE COLUMN AT QUERY TIME</text>
+
+        <g filter="url(#b6aSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="60" width="200" height="64" rx="10" transform="rotate(-0.8 140 92)" fill="#EAF7FD"/>
+          <path d="M244 92 L284 92" marker-end="url(#b6aAr)"/>
+          <rect x="288" y="52" width="290" height="80" rx="10" transform="rotate(0.5 433 92)" fill="#FF9F36"/>
+          <path d="M582 80 L636 66" marker-end="url(#b6aAr)"/>
+          <path d="M582 104 L636 128" marker-end="url(#b6aAr)"/>
+          <rect x="640" y="40" width="200" height="50" rx="8" transform="rotate(-0.6 740 65)" fill="#DDF3FC"/>
+          <rect x="640" y="108" width="200" height="50" rx="8" transform="rotate(0.7 740 133)" fill="#FFFFFF"/>
+          <rect x="40" y="182" width="390" height="62" rx="10" transform="rotate(-0.3 235 213)" fill="#FFFFFF"/>
+          <rect x="450" y="182" width="390" height="62" rx="10" transform="rotate(0.3 645 213)" fill="#FFF2E3"/>
+        </g>
+
+        <text class="b6aL" x="54" y="86">SELECT EMAIL ...</text>
+        <text class="b6aS" x="54" y="104">any role, same SQL</text>
+        <text class="b6aL" x="302" y="80">EMAIL_MASK asks:</text>
+        <text class="b6aM" x="302" y="102">IS_ROLE_IN_SESSION('FINANCE_ANALYST')</text>
+        <text class="b6aI" x="302" y="120">evaluated for every row, every query</text>
+        <text class="b6aL" x="652" y="62">TRUE: the real value</text>
+        <text class="b6aM" x="652" y="80">k.ito@example.com</text>
+        <text class="b6aL" x="652" y="130">FALSE: the mask</text>
+        <text class="b6aM" x="652" y="148">*********</text>
+        <text class="b6aM" x="54" y="208">CURRENT_ROLE() IN ('FINANCE_ANALYST')</text>
+        <text class="b6aS" x="54" y="230">primary role only: ignores inherited and secondary roles</text>
+        <text class="b6aM" x="464" y="208">IS_ROLE_IN_SESSION('FINANCE_ANALYST')</text>
+        <text class="b6aS" x="464" y="230">primary, inherited and secondary roles all count</text>
+        <text class="b6aN" x="40" y="280">Constructed values. Masking needs Enterprise Edition or higher. The stored value never changes.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange condition decides who reads the column, so test it as more than one role</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>Write it, attach it, test it as two roles<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Snowflake's own example is short: a policy whose body is <code>CASE WHEN CURRENT_ROLE() IN ('ANALYST') THEN val ELSE '*********' END</code>, attached with <code>ALTER TABLE ... MODIFY COLUMN email SET MASKING POLICY email_mask</code>. Masking "requires Enterprise Edition (or higher)", and attaching a policy needs APPLY MASKING POLICY, which "Grants the ability to set a Column-level Security masking policy on a table or view column".</p>
+        <p>The choice of function is the real decision. CURRENT_ROLE() checks the primary role only, so it ignores the role hierarchy and any secondary roles. The column-level security page says "The policy conditions can evaluate the user's active primary and secondary roles in a session directly", through IS_ROLE_IN_SESSION, and recommends it "when role hierarchy and role activation is important". Tonight's policy uses IS_ROLE_IN_SESSION, so you test it twice: once with secondary roles off, once with them on, and you see why a two-role test is not optional. The general theory of role- and attribute-based control lives in <a href="https://phoebefu6.github.io/learn-data-access-control-with-phoebe/">learn-data-access-control</a>.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Why the trial must be Enterprise<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>At sign-up "you select your cloud platform, region, and Snowflake Edition", and the edition decides tonight. Both masking and row access policies say "This feature requires Enterprise Edition (or higher)." So does Time Travel beyond one day: on Enterprise, "permanent databases, schemas, and tables can be set to any value from 0 up to 90 days", while Standard stops at 1 day. If you signed up on Standard, Part 3 still works within its one-day window, but the policy steps will not; these pages did not read how a trial changes edition, so check the Trial accounts page or start a fresh trial on Enterprise.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The analyst who could read every email.</strong> A team writes a policy with IS_ROLE_IN_SESSION('FINANCE_ANALYST') and tests it as ANALYST. The emails show in clear, and they suspect a bug. There is none: the tester's login also holds FINANCE_ANALYST, and with secondary roles set to ALL it is active in the session. The policy did exactly what it says. The story is constructed; the role behaviour is from the column-level security page.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers a row access policy by region</span>
+      <h2>Each role gets its own rows from one table</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">"A row access policy is a schema-level object that determines whether a given row in a table or view can be viewed." It is a function that returns TRUE or FALSE for each row; rows that get FALSE are simply not in the result. Writing role names into the policy body works for a demo and fails at the third region, so the docs give a better pattern: "A row access policy condition can reference a mapping table to filter the query result set." The policy stays the same; who sees what becomes data.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 316" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A mapping table ROLE_REGIONS, highlighted, with rows ANALYST WEST, FINANCE_ANALYST EAST and FINANCE_ANALYST WEST, feeds the row access policy REGION_POLICY, which keeps a row only if a mapping row matches the current role and the row's region. The policy sits on ANALYTICS.SALES.ORDERS, whose constructed rows are tagged WEST or EAST. Querying as ANALYST returns WEST rows only; as FINANCE_ANALYST, EAST and WEST.">
+        <defs>
+          <filter id="b6bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="79" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b6bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b6bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b6bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b6bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b6bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b6bM { font: 600 11px ui-monospace, Menlo, monospace; fill: #10222E; }
+          .b6bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="b6bH" x="40" y="26">THE MAPPING TABLE DECIDES; THE POLICY ONLY LOOKS IT UP</text>
+
+        <g filter="url(#b6bSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="56" width="230" height="130" rx="10" transform="rotate(-0.6 155 121)" fill="#FF9F36"/>
+          <path d="M274 121 L316 121" marker-end="url(#b6bAr)"/>
+          <rect x="320" y="76" width="220" height="90" rx="10" transform="rotate(0.5 430 121)" fill="#EAF7FD"/>
+          <path d="M544 121 L586 121" marker-end="url(#b6bAr)"/>
+          <rect x="590" y="46" width="250" height="150" rx="10" transform="rotate(-0.4 715 121)" fill="url(#b6bHc)"/>
+          <rect x="40" y="218" width="390" height="56" rx="10" transform="rotate(0.3 235 246)" fill="#DDF3FC"/>
+          <rect x="450" y="218" width="390" height="56" rx="10" transform="rotate(-0.3 645 246)" fill="#FFFFFF"/>
+        </g>
+
+        <text class="b6bL" x="54" y="80">ROLE_REGIONS (mapping)</text>
+        <text class="b6bM" x="54" y="108">ANALYST          WEST</text>
+        <text class="b6bM" x="54" y="132">FINANCE_ANALYST  EAST</text>
+        <text class="b6bM" x="54" y="156">FINANCE_ANALYST  WEST</text>
+        <text class="b6bL" x="334" y="100">REGION_POLICY</text>
+        <text class="b6bS" x="334" y="118">keep a row if a mapping row</text>
+        <text class="b6bS" x="334" y="134">matches CURRENT_ROLE()</text>
+        <text class="b6bS" x="334" y="150">and the row's REGION</text>
+        <text class="b6bL" x="604" y="70">ANALYTICS.SALES.ORDERS</text>
+        <text class="b6bM" x="604" y="96">100011   WEST</text>
+        <text class="b6bM" x="604" y="118">100012   EAST</text>
+        <text class="b6bM" x="604" y="140">100013   WEST</text>
+        <text class="b6bM" x="604" y="162">100014   EAST</text>
+        <text class="b6bS" x="604" y="182">REGION set by a constructed rule</text>
+        <text class="b6bL" x="54" y="242">as ANALYST: WEST rows only</text>
+        <text class="b6bS" x="54" y="262">the EAST rows are not masked; they are absent</text>
+        <text class="b6bL" x="464" y="242">as FINANCE_ANALYST: EAST and WEST</text>
+        <text class="b6bS" x="464" y="262">same query, same table, more rows</text>
+        <text class="b6bN" x="40" y="302">Constructed mapping and regions. Row access policies need Enterprise Edition or higher.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - change the orange table, not the policy, when a new role or region arrives</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>One policy, a mapping table<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The docs' smallest example returns <code>'it_admin' = current_role()</code> and is attached with <code>ALTER TABLE t1 ADD ROW ACCESS POLICY rap_t1 ON (empl_id)</code>: the ON clause names the column whose value the policy receives. For Quillbank the policy receives REGION and asks the mapping table whether the current role may see that region. Attaching it needs APPLY ROW ACCESS POLICY, which "Grants the ability to add and drop a row access policy on a table or view."</p>
+        <p>The mapping table is ordinary data, so its grants matter as much as the policy's: whoever can write to it decides who sees what. Keep it in a schema analysts cannot modify. Like masking, this "requires Enterprise Edition (or higher)."</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Tags and policies together<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>"A tag is a schema-level object that can be assigned to another Snowflake object." Tags themselves work on every edition. As reported in a summary of the tagging page, a masking policy can be attached to a tag, so every column carrying that tag is protected without a policy per column, and tag propagation and tag-based masking need Enterprise or higher; the editions page confirms that "Some tagging features require Enterprise Edition or higher." Tags and policies are part of what Snowflake now titles Snowflake Horizon Catalog, "the agentic catalog for all your data, whether it is inside or outside of Snowflake." Re-verify before delivery.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The new hire who saw an empty table.</strong> A regional analyst joins with a freshly created role, runs the sales query on day one, and gets zero rows and no error. Nobody added the role to the mapping table. The policy was right; the onboarding checklist was missing one INSERT. The story is constructed.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers Time Travel, UNDROP and a clone</span>
+      <h2>The table remembers what it was</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Snowflake keeps a table's past for a retention period: "The standard retention period is 1 day (24 hours) and is automatically enabled for all Snowflake accounts." Inside that window you can read the past with AT or BEFORE, which works "in SELECT statements and CREATE ... CLONE commands", and bring back dropped objects with UNDROP. After it, the data moves to Fail-safe, which is not yours to read.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 326" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A timeline of RAW.ORDERS.ORDERS. First the rows are correct. Then an UPDATE without a WHERE sets every TOTAL_USD to 45.00. Above the line, SELECT with AT or BEFORE, highlighted, reads the table as it was; a CLONE with BEFORE makes a writable branch. Below, the clone is dropped and UNDROP brings it back; after the retention period the history passes to Fail-safe. A band explains: Time Travel is 1 day by default and up to 90 days for permanent objects on Enterprise; Fail-safe is a non-configurable 7 days, recoverable only through Snowflake Support.">
+        <defs>
+          <filter id="b6cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="83" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b6cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b6cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b6cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b6cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b6cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b6cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b6cI { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+        </style>
+
+        <text class="b6cH" x="40" y="26">THE TABLE KEEPS ITS PAST: READ IT, BRANCH IT, BRING IT BACK</text>
+
+        <g filter="url(#b6cSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="200" y="56" width="260" height="60" rx="10" transform="rotate(-0.5 330 86)" fill="#FF9F36"/>
+          <rect x="480" y="56" width="170" height="60" rx="10" transform="rotate(0.6 565 86)" fill="#DDF3FC"/>
+          <path d="M330 118 L330 146"/>
+          <path d="M565 118 L565 146"/>
+          <path d="M40 150 L840 150" marker-end="url(#b6cAr)"/>
+          <path d="M125 154 L125 168"/>
+          <path d="M320 154 L320 168"/>
+          <path d="M535 154 L535 168"/>
+          <path d="M745 154 L745 168"/>
+          <rect x="40" y="170" width="170" height="50" rx="8" transform="rotate(0.5 125 195)" fill="url(#b6cHc)"/>
+          <rect x="230" y="170" width="180" height="50" rx="8" transform="rotate(-0.5 320 195)" fill="#FFFFFF"/>
+          <rect x="440" y="170" width="190" height="50" rx="8" transform="rotate(0.4 535 195)" fill="#FFFFFF"/>
+          <rect x="650" y="170" width="190" height="50" rx="8" transform="rotate(-0.4 745 195)" fill="#EAF7FD"/>
+          <rect x="40" y="240" width="800" height="50" rx="8" transform="rotate(0.2 440 265)" fill="#FFFFFF"/>
+        </g>
+
+        <text class="b6cL" x="214" y="82">SELECT ... AT / BEFORE</text>
+        <text class="b6cI" x="214" y="100">reads the table as it was</text>
+        <text class="b6cL" x="494" y="82">CLONE ... BEFORE</text>
+        <text class="b6cS" x="494" y="100">a writable branch</text>
+        <text class="b6cL" x="54" y="192">rows correct</text>
+        <text class="b6cS" x="54" y="210">TOTAL_USD as entered</text>
+        <text class="b6cL" x="244" y="192">UPDATE, no WHERE</text>
+        <text class="b6cS" x="244" y="210">every TOTAL_USD = 45.00</text>
+        <text class="b6cL" x="454" y="192">DROP, then UNDROP</text>
+        <text class="b6cS" x="454" y="210">the clone comes back</text>
+        <text class="b6cL" x="664" y="192">after retention</text>
+        <text class="b6cS" x="664" y="210">Fail-safe: Support only</text>
+        <text class="b6cL" x="54" y="262">Time Travel: 1 day by default, up to 90 days for permanent objects on Enterprise.</text>
+        <text class="b6cS" x="54" y="280">Then Fail-safe: a non-configurable 7 days, recoverable only through Snowflake Support.</text>
+        <text class="b6cN" x="40" y="314">Constructed sequence. OFFSET counts seconds back from now; STATEMENT takes a query id.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange read is the safest first move after a mistake: look before you repair</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Three ways back, by hand<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>AT | BEFORE takes one of three parameters: TIMESTAMP, "OFFSET (time difference in seconds from the present time)" and "STATEMENT (query ID for statement)". So <code>SELECT ... FROM ORDERS AT(OFFSET =&gt; -60*5)</code> reads the table as it was five minutes ago, and <code>BEFORE(STATEMENT =&gt; '&lt;query id&gt;')</code> reads it just before one statement ran, which is exactly what you want after a bad UPDATE. UNDROP brings back dropped tables, schemas and databases; the page also lists accounts, external volumes and tags, as read via a summary.</p>
+        <p>The window: 1 day by default; on Enterprise, permanent objects "can be set to any value from 0 up to 90 days"; transient and temporary tables 0 or 1. When it ends, data passes to Fail-safe, a "(non-configurable) 7-day period during which historical data may be recoverable by Snowflake", "not provided as a means for accessing historical data". Recovery from it goes through Snowflake Support and "uses Snowflake-managed serverless compute." "Transient and temporary tables have no Fail-safe period."</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>What the clone costs<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>CREATE ... CLONE is "primarily used for creating zero-copy clones of databases, schemas, and tables", and "A clone is writable and is independent of its source." On day one it costs no storage: "A clone does not contribute to the overall data storage for the object until operations are performed on the clone", because "the clone utilizes no data storage because it shares all the existing micro-partitions." Change it and "Each change to the clone results in new micro-partitions that are owned exclusively by the clone." Those you pay for.</p>
+        <p>Grants are the trap. "The clone of the container itself (database or schema) doesn't inherit the privileges granted on the source container"; privileges on child objects are carried over (read via a summary). For a single table, CREATE TABLE ... CLONE ... COPY GRANTS makes "the new object inherits any explicit access privileges granted on the original table." Time Travel storage itself is billed "for each 24-hour period (that is, 1 day) from the time that the data changed", and "Snowflake only maintains full copies of tables when tables are dropped or truncated."</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The UPDATE without a WHERE.</strong> On a Friday afternoon an engineer means to fix one order's total and highlights only the first line of the statement. Every order now totals 45.00. The first instinct is to restore from a backup; the faster move is to read the table BEFORE that statement's query id, check the sums, and update the rows back from their own past, all inside the retention window and without a ticket. The story is constructed; the mechanism is the Time Travel page's.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Guard EMAIL and the regions, then break ORDERS and mend it</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">Five steps, all in your trial worksheet, as SYSADMIN on LEARN_WH unless a step switches role. These pages could not log in, so every reply is described from the constructed rows you insert, not copied. If builder session 4 did not grant ANALYST and FINANCE_ANALYST to your own login, step 1 shows the two lines that do it.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 196" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five boxes in a row, the build-along: mask EMAIL on RAW.ORDERS.CUSTOMERS; test as two roles with secondary roles off and on, highlighted; a row access policy on ANALYTICS.SALES.ORDERS with a mapping table; the UPDATE mistake and a read with BEFORE; then a clone, DROP and UNDROP, and suspend LEARN_WH. Below, the budget: about 0.198 credits.">
+        <defs>
+          <filter id="b6dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="89" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="b6dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b6dH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b6dL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b6dS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b6dN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b6dI { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+        </style>
+
+        <text class="b6dH" x="40" y="26">FIVE MOVES IN THE WORKSHEET</text>
+
+        <g filter="url(#b6dSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="44" width="140" height="80" rx="10" transform="rotate(-1 110 84)" fill="#DDF3FC"/>
+          <path d="M184 84 L202 84" marker-end="url(#b6dAr)"/>
+          <rect x="206" y="44" width="140" height="80" rx="10" transform="rotate(0.8 276 84)" fill="#FF9F36"/>
+          <path d="M350 84 L368 84" marker-end="url(#b6dAr)"/>
+          <rect x="372" y="44" width="140" height="80" rx="10" transform="rotate(-0.6 442 84)" fill="#DDF3FC"/>
+          <path d="M516 84 L534 84" marker-end="url(#b6dAr)"/>
+          <rect x="538" y="44" width="140" height="80" rx="10" transform="rotate(0.9 608 84)" fill="#DDF3FC"/>
+          <path d="M682 84 L700 84" marker-end="url(#b6dAr)"/>
+          <rect x="704" y="44" width="136" height="80" rx="10" transform="rotate(-0.8 772 84)" fill="#EAF7FD"/>
+        </g>
+
+        <text class="b6dL" x="52" y="72">MASK EMAIL</text>
+        <text class="b6dS" x="52" y="90">policy on</text>
+        <text class="b6dS" x="52" y="106">CUSTOMERS</text>
+        <text class="b6dL" x="218" y="72">TWO ROLES</text>
+        <text class="b6dI" x="218" y="90">secondary roles</text>
+        <text class="b6dI" x="218" y="106">off, then on</text>
+        <text class="b6dL" x="384" y="72">ROW POLICY</text>
+        <text class="b6dS" x="384" y="90">by REGION, with</text>
+        <text class="b6dS" x="384" y="106">a mapping table</text>
+        <text class="b6dL" x="550" y="72">BREAK, READ</text>
+        <text class="b6dS" x="550" y="90">UPDATE, no WHERE</text>
+        <text class="b6dS" x="550" y="106">then BEFORE</text>
+        <text class="b6dL" x="716" y="72">CLONE, UNDROP</text>
+        <text class="b6dS" x="716" y="90">then suspend</text>
+        <text class="b6dS" x="716" y="106">LEARN_WH</text>
+        <text class="b6dN" x="40" y="164">Budget for these five moves and their checks: about 0.198 credits (Gen1 X-Small), computed, not guessed.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange box is the test most teams skip</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Give the two test roles just enough, add three constructed customers, and mask EMAIL.</strong> If builder session 2 already created CUSTOMERS, the CREATE does nothing and the INSERT adds three rows by column name. The three addresses are constructed, on the reserved example.com domain.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 1</span>-- only if session 4 did not already grant these roles to your own login:
+-- USE ROLE SECURITYADMIN;
+-- GRANT ROLE ANALYST TO USER &lt;your_login&gt;;
+-- GRANT ROLE FINANCE_ANALYST TO USER &lt;your_login&gt;;
+
+USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+CREATE TABLE IF NOT EXISTS RAW.ORDERS.CUSTOMERS (CUSTOMER_ID NUMBER, EMAIL VARCHAR);
+INSERT INTO RAW.ORDERS.CUSTOMERS (CUSTOMER_ID, EMAIL) VALUES
+  (501, 'k.ito@example.com'),
+  (502, 'm.reyes@example.com'),
+  (503, 's.okafor@example.com');
+
+GRANT USAGE ON WAREHOUSE LEARN_WH TO ROLE ANALYST;
+GRANT USAGE ON WAREHOUSE LEARN_WH TO ROLE FINANCE_ANALYST;
+GRANT USAGE ON DATABASE RAW TO ROLE ANALYST;
+GRANT USAGE ON DATABASE RAW TO ROLE FINANCE_ANALYST;
+GRANT USAGE ON SCHEMA RAW.ORDERS TO ROLE ANALYST;
+GRANT USAGE ON SCHEMA RAW.ORDERS TO ROLE FINANCE_ANALYST;
+GRANT SELECT ON TABLE RAW.ORDERS.CUSTOMERS TO ROLE ANALYST;
+GRANT SELECT ON TABLE RAW.ORDERS.CUSTOMERS TO ROLE FINANCE_ANALYST;
+
+CREATE OR REPLACE MASKING POLICY RAW.ORDERS.EMAIL_MASK AS (val STRING) RETURNS STRING -&gt;
+  CASE
+    WHEN IS_ROLE_IN_SESSION('FINANCE_ANALYST') THEN val
+    ELSE '*********'
+  END;
+ALTER TABLE RAW.ORDERS.CUSTOMERS MODIFY COLUMN EMAIL SET MASKING POLICY RAW.ORDERS.EMAIL_MASK;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>A success status for each statement; the INSERT reports 3 rows inserted.
+SHOW MASKING POLICIES IN SCHEMA RAW.ORDERS lists EMAIL_MASK, owned by SYSADMIN.</div>
+      </div>
+      <div class="step">
+        <p><strong>Test it as two roles, with secondary roles off, then on.</strong> This is the step that catches the Part 1 story.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 2</span>USE ROLE FINANCE_ANALYST;
+USE SECONDARY ROLES NONE;
+SELECT CUSTOMER_ID, EMAIL FROM RAW.ORDERS.CUSTOMERS WHERE CUSTOMER_ID IN (501, 502, 503);
+
+USE ROLE ANALYST;
+USE SECONDARY ROLES NONE;
+SELECT CUSTOMER_ID, EMAIL FROM RAW.ORDERS.CUSTOMERS WHERE CUSTOMER_ID IN (501, 502, 503);
+
+USE SECONDARY ROLES ALL;
+SELECT CUSTOMER_ID, EMAIL FROM RAW.ORDERS.CUSTOMERS WHERE CUSTOMER_ID IN (501, 502, 503);</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>As FINANCE_ANALYST: 3 rows with the real addresses (k.ito@example.com and the other two).
+As ANALYST, secondary roles NONE: the same 3 rows with ********* in EMAIL.
+As ANALYST, secondary roles ALL: if your login also holds FINANCE_ANALYST, the real addresses
+come back, because IS_ROLE_IN_SESSION counts secondary roles. A CURRENT_ROLE() policy would mask here.</div>
+      </div>
+      <div class="step">
+        <p><strong>Add a row access policy by region.</strong> REGION is new: a constructed rule tags odd order ids WEST and even ones EAST. The mapping table ROLE_REGIONS is a small constructed table of its own.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 3</span>USE ROLE SYSADMIN;
+USE SECONDARY ROLES ALL;
+ALTER TABLE ANALYTICS.SALES.ORDERS ADD COLUMN IF NOT EXISTS REGION VARCHAR;
+UPDATE ANALYTICS.SALES.ORDERS SET REGION = IFF(MOD(ORDER_ID, 2) = 0, 'EAST', 'WEST');
+
+CREATE OR REPLACE TABLE ANALYTICS.SALES.ROLE_REGIONS (ROLE_NAME VARCHAR, REGION VARCHAR);
+INSERT INTO ANALYTICS.SALES.ROLE_REGIONS VALUES
+  ('ANALYST', 'WEST'), ('FINANCE_ANALYST', 'EAST'), ('FINANCE_ANALYST', 'WEST');
+
+CREATE OR REPLACE ROW ACCESS POLICY ANALYTICS.SALES.REGION_POLICY
+AS (ORDER_REGION VARCHAR) RETURNS BOOLEAN -&gt;
+  EXISTS (
+    SELECT 1 FROM ANALYTICS.SALES.ROLE_REGIONS m
+    WHERE m.ROLE_NAME = CURRENT_ROLE()
+      AND m.REGION = ORDER_REGION
+  );
+ALTER TABLE ANALYTICS.SALES.ORDERS ADD ROW ACCESS POLICY ANALYTICS.SALES.REGION_POLICY ON (REGION);
+
+USE ROLE ANALYST;
+SELECT REGION, COUNT(*) FROM ANALYTICS.SALES.ORDERS GROUP BY REGION;
+USE ROLE FINANCE_ANALYST;
+SELECT REGION, COUNT(*) FROM ANALYTICS.SALES.ORDERS GROUP BY REGION;
+USE ROLE SYSADMIN;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>As ANALYST: one row, REGION WEST, with the count of odd order ids in your table.
+As FINANCE_ANALYST: two rows, EAST and WEST, whose counts add up to the whole table.
+If either role gets a privilege error instead, it is missing SELECT on ANALYTICS.SALES.ORDERS
+or USAGE on its database and schema: session 4's future grants FG1 and FG2 should cover it.</div>
+      </div>
+      <div class="step">
+        <p><strong>Make the mistake, on purpose, and read the past.</strong> Note the totals first, run the UPDATE without a WHERE, save its query id, then read the table as it was just before it.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 4</span>SELECT COUNT(*) AS ORDERS, SUM(TOTAL_USD) AS REVENUE_USD FROM RAW.ORDERS.ORDERS;
+
+UPDATE RAW.ORDERS.ORDERS SET TOTAL_USD = 45.00;   -- meant: WHERE ORDER_ID = 100003
+SET BAD_Q = LAST_QUERY_ID();
+
+SELECT SUM(TOTAL_USD) FROM RAW.ORDERS.ORDERS;
+SELECT SUM(TOTAL_USD) FROM RAW.ORDERS.ORDERS BEFORE(STATEMENT =&gt; $BAD_Q);
+SELECT SUM(TOTAL_USD) FROM RAW.ORDERS.ORDERS AT(OFFSET =&gt; -60*5);
+
+UPDATE RAW.ORDERS.ORDERS o
+SET TOTAL_USD = h.TOTAL_USD
+FROM RAW.ORDERS.ORDERS BEFORE(STATEMENT =&gt; $BAD_Q) h
+WHERE o.ORDER_ID = h.ORDER_ID;
+SELECT COUNT(*) AS ORDERS, SUM(TOTAL_USD) AS REVENUE_USD FROM RAW.ORDERS.ORDERS;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>The first and last queries return the same two numbers: your row count and your revenue.
+After the mistake, SUM(TOTAL_USD) is 45.00 times your row count.
+BEFORE(STATEMENT =&gt; $BAD_Q) returns the original sum. AT(OFFSET =&gt; -60*5) returns it too if the
+UPDATE ran less than five minutes ago and nothing else changed the table in that window.
+The repair UPDATE reports as many rows updated as the table holds.</div>
+      </div>
+      <div class="step">
+        <p><strong>Branch the past with a clone, drop it, bring it back, then stop the meter.</strong> ORDERS_CHECK is a throwaway clone for inspecting the table as it was before the mistake.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 5</span>CREATE OR REPLACE TABLE RAW.ORDERS.ORDERS_CHECK
+  CLONE RAW.ORDERS.ORDERS BEFORE(STATEMENT =&gt; $BAD_Q);
+SELECT COUNT(*), SUM(TOTAL_USD) FROM RAW.ORDERS.ORDERS_CHECK;
+
+DROP TABLE RAW.ORDERS.ORDERS_CHECK;
+SELECT COUNT(*) FROM RAW.ORDERS.ORDERS_CHECK;
+UNDROP TABLE RAW.ORDERS.ORDERS_CHECK;
+SELECT COUNT(*) FROM RAW.ORDERS.ORDERS_CHECK;
+
+DROP TABLE RAW.ORDERS.ORDERS_CHECK;
+ALTER WAREHOUSE LEARN_WH SUSPEND;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>The clone's count and sum match the original numbers from step 4.
+After DROP, the SELECT fails with an error saying the table does not exist or is not authorized.
+After UNDROP, the same count is back. The final DROP leaves it in Time Travel for the retention period.</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ The view that hides EMAIL while the table stays readable</span>CREATE VIEW RAW.ORDERS.CUSTOMERS_SAFE AS
+  SELECT CUSTOMER_ID FROM RAW.ORDERS.CUSTOMERS;
+GRANT SELECT ON VIEW RAW.ORDERS.CUSTOMERS_SAFE TO ROLE ANALYST;
+-- ANALYST still holds SELECT on RAW.ORDERS.CUSTOMERS itself,
+-- so SELECT EMAIL FROM RAW.ORDERS.CUSTOMERS is one query away.
+-- A masking policy guards the column wherever it is read.</div>
+
+    <div class="callout tip">
+      <p><strong>Save the query id before you need it.</strong> Make <code>SET LAST_Q = LAST_QUERY_ID();</code> a habit after any UPDATE or DELETE you run by hand. BEFORE(STATEMENT =&gt; $LAST_Q) is the most precise undo Snowflake gives you, and it costs one line.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 7</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Rewrite the policy with CURRENT_ROLE().</strong> Replace IS_ROLE_IN_SESSION with <code>CURRENT_ROLE() IN ('FINANCE_ANALYST')</code>, repeat step 2 with secondary roles ALL, and write one sentence on which behaviour Quillbank's finance team actually wants.</li>
+      <li><strong>Add a region without touching the policy.</strong> Insert a mapping row giving ANALYST the EAST region too, rerun the ANALYST count, then delete the row.</li>
+      <li><strong>Read your retention.</strong> Run <code>SHOW TABLES LIKE 'ORDERS' IN SCHEMA RAW.ORDERS</code> and find the retention_time column. Decide whether 1 day is enough for a table people update by hand.</li>
+      <li><strong>Price a clone.</strong> Clone RAW.ORDERS.ORDERS, update one row of the clone, and write down which micro-partitions you now pay for, using the "owned exclusively by the clone" sentence. Drop the clone.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and builder session 6 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">1 · Your login holds ANALYST and FINANCE_ANALYST. You use ANALYST as primary with secondary roles ALL. Which masking condition still masks EMAIL for you?</p>
+      <button class="qopt" type="button">A · IS_ROLE_IN_SESSION('FINANCE_ANALYST')</button>
+      <button class="qopt" type="button">B · Both mask, because ANALYST is the primary role</button>
+      <button class="qopt" type="button">C · CURRENT_ROLE() IN ('FINANCE_ANALYST')</button>
+      <button class="qopt" type="button">D · Neither; secondary roles turn masking off</button>
+      <p class="qwhy">CURRENT_ROLE() checks the primary role only, which is ANALYST, so it masks. IS_ROLE_IN_SESSION also counts secondary roles, so FINANCE_ANALYST makes it TRUE and the email shows.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">2 · On an Enterprise account, how far back can Time Travel go on a permanent table?</p>
+      <button class="qopt" type="button">A · 7 days, the same as Fail-safe</button>
+      <button class="qopt" type="button">B · 1 day by default, and up to 90 days if you set it</button>
+      <button class="qopt" type="button">C · Always exactly 1 day</button>
+      <button class="qopt" type="button">D · 30 days, the length of the trial</button>
+      <p class="qwhy">"The standard retention period is 1 day (24 hours)"; on Enterprise, permanent objects "can be set to any value from 0 up to 90 days." Fail-safe is a separate 7 days that only Snowflake Support can recover from.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">3 · You clone a large table today and change nothing. What does the clone add to today's storage?</p>
+      <button class="qopt" type="button">A · A full second copy of the table</button>
+      <button class="qopt" type="button">B · Half the table, compressed</button>
+      <button class="qopt" type="button">C · A copy of the Time Travel history only</button>
+      <button class="qopt" type="button">D · Nothing until you change it; changes create micro-partitions owned by the clone</button>
+      <p class="qwhy">"A clone does not contribute to the overall data storage for the object until operations are performed on the clone"; then "Each change to the clone results in new micro-partitions that are owned exclusively by the clone."</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Dynamic Data Masking, the policy example, Enterprise</span><span class="note">Understanding Dynamic Data Masking; Using Dynamic Data Masking, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">CURRENT_ROLE versus IS_ROLE_IN_SESSION, secondary roles</span><span class="note">Understanding Column-level Security; Secondary roles, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Row access policies and the mapping-table pattern</span><span class="note">Understanding row access policies, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Time Travel, AT and BEFORE, retention, UNDROP</span><span class="note">Understanding &amp; using Time Travel, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Fail-safe and its storage</span><span class="note">Understanding and viewing Fail-safe; Storage costs for Time Travel and Fail-safe, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Zero-copy clones, storage and grants</span><span class="note">CREATE ... CLONE; Cloning considerations, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Tags, tag-based masking, Snowflake Horizon Catalog</span><span class="note">Introduction to object tagging (tag-based masking as reported); Snowflake Horizon Catalog, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Quillbank's customers, regions and mapping table</span><span class="note">Constructed for teaching; the IS_ROLE_IN_SESSION policy body is ours, built on the documented behaviour</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Builder session 6 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Masking</b><span>CREATE MASKING POLICY, then ALTER TABLE ... MODIFY COLUMN ... SET MASKING POLICY. Enterprise.</span></div>
+      <div class="cheat-item"><b>Which role?</b><span>CURRENT_ROLE: primary only. IS_ROLE_IN_SESSION: primary, inherited, secondary.</span></div>
+      <div class="cheat-item"><b>Row access</b><span>A TRUE or FALSE per row. Put who-sees-what in a mapping table, not in the policy.</span></div>
+      <div class="cheat-item"><b>Read the past</b><span>AT or BEFORE with TIMESTAMP, OFFSET (seconds) or STATEMENT (query id).</span></div>
+      <div class="cheat-item"><b>Windows</b><span>Time Travel 1 day default, up to 90 on Enterprise. Fail-safe 7 days, Support only.</span></div>
+      <div class="cheat-item"><b>Clone</b><span>Writable, independent, no storage until changed. Container clones lose container grants.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>Quillbank's AI team wants Python, not worksheets. Session 7 builds a Snowpark DataFrame over product reviews on your laptop in local testing mode, then runs the same code against DS_WH and finds the SQL it pushed down, and meets Notebooks in Workspaces.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Builder session 6 of 8 · learn-snowflake-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="b5-streams-tasks-and-dynamic-tables.html">← Prev: Streams, tasks and dynamic tables</a> &nbsp;·&nbsp; <a href="b7-snowpark-python-and-notebooks.html">Next: Snowpark Python and Notebooks →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>

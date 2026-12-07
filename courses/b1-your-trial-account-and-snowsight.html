@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Builder session 1 of 8. Sign up for a 30-day Snowflake trial, set the four parts of a session's context, create a small warehouse that suspends after 60 seconds, put a resource monitor on it, and land Quillbank's first table, with a credit budget computed by the course's credits engine.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Your trial account and Snowsight - learn snowflake with phoebe">
+<meta property="og:description" content="Builder session 1 of 8. A trial account, the session context, a warehouse that suspends itself and a monitor that stops it, for about a quarter of a credit.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/courses/b1-your-trial-account-and-snowsight.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Your trial account and Snowsight - learn snowflake with phoebe">
+<meta name="twitter:description" content="Builder session 1 of 8. Trial, context, a self-suspending warehouse, a resource monitor and the first table.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Builder session 1 · Your trial account and Snowsight - learn snowflake with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=1">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-snowflake-with-phoebe</a> / Builder session 1 of 8</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Snowflake with Phoebe · Builder track · Session 1 of 8</div>
+    <h1>Your trial account and <span class="accent">Snowsight</span></h1>
+    <p class="sub">Eight builder sessions run on one free trial, so the first job is to make the trial last. Tonight you sign up, learn the four settings that decide who a query runs as and whose meter it runs on, create a small warehouse that suspends itself after a minute, put a resource monitor on it, and land the first constructed table for Quillbank Outfitters. The budget box below is computed by the same credits engine as the bench in session 8.</p>
+    <div class="chip-row">
+      <span class="chip level">🟢 Foundations</span>
+      <span class="chip audience">Data engineers, analysts, platform builders</span>
+      <span class="chip audience">Trial account, a browser, Python 3.11</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · The trial, the context, the meter</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: warehouse, monitor, first table</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">The builder track does by hand what the leader track explains. Every SQL statement that needs Snowflake is shown in a box labelled "shown, run it in your trial worksheet", and its result in a box labelled "expected, your numbers will differ", because these pages were written without logging in to an account. Anything that can run on a laptop really ran, with the tool and version named, and its box says "real output". The running case is Quillbank Outfitters, a constructed online outdoor-gear retailer; its tables, rows and people are constructed. Snowflake's facts were read at docs.snowflake.com on 7 December 2026.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="sf-budget">
+      <span class="sf-budget-k">Credit budget for this session · computed by the course's credits engine</span>
+      <span class="sf-budget-n">about 0.266 credits</span>
+      <p>About 25 short statements on one X-Small warehouse with auto-suspend at 60 seconds, at first-generation (Gen1) rates: about 0.80 USD at the Enterprise on-demand price of 3.00 USD per credit in AWS US East. A second-generation (Gen2) X-Small bills 1.35 times as much on AWS: about 0.358 credits. The workload is constructed; your own clicks will differ. Re-verify prices before delivery.</p>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A trial account with a warehouse called LEARN_WH that bills only while it works and stops itself after a minute of quiet, a resource monitor that suspends it before it can eat the trial, the database RAW with Quillbank's first table, and a budget for all eight sessions: about 2.1 credits of a 133-credit trial.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers what the trial gives you and how it ends</span>
+      <h2>Thirty days or the balance, whichever runs out first</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">The Trial accounts page is short and worth reading in full. To sign up, "all you need is a valid email address; no payment information or other qualifying information is required." At sign-up "you select your cloud platform, region, and Snowflake Edition." The trial "continues for 30 days (from the sign-up date) or until you've depleted your free usage balance, whichever occurs first." The sign-up page we read offered "$400 worth of free usage"; promotional variants exist, so check the number on your own form. Pick Enterprise, which the form marks as most popular: builder session 6 needs masking and row access policies, which are Enterprise features.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 268" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A timeline of the trial. Day 0, sign up with an email address, choosing cloud, region and edition. A bar of 30 days and a fuel gauge of 400 US dollars, which at the Enterprise price of 3 dollars per credit in AWS US East is 133.3 credits. The eight builder sessions use about 2.1 credits, a sliver at the left of the gauge. An X-Small warehouse left running for 30 days would use 720 credits, far more than the balance, highlighted. At the end the account is suspended and the unused balance expires.">
+        <defs>
+          <filter id="b1aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="31" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b1aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b1aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b1aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b1aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b1aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b1aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="b1aH" x="40" y="26">THE TRIAL HAS TWO CLOCKS: DAYS AND DOLLARS</text>
+
+        <g filter="url(#b1aSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="44" width="170" height="50" rx="10" transform="rotate(-0.8 125 69)" fill="#EAF7FD"/>
+          <path d="M214 69 L250 69" marker-end="url(#b1aAr)"/>
+          <rect x="254" y="50" width="480" height="38" rx="8" transform="rotate(0.3 494 69)" fill="#FFFFFF"/>
+          <path d="M738 69 L766 69" marker-end="url(#b1aAr)"/>
+          <rect x="770" y="44" width="70" height="50" rx="10" transform="rotate(1 805 69)" fill="#DDF3FC"/>
+          <rect x="254" y="132" width="480" height="38" rx="8" transform="rotate(-0.3 494 151)" fill="#FFFFFF"/>
+          <rect x="258" y="136" width="14" height="30" rx="4" fill="#29B5E8"/>
+          <rect x="254" y="190" width="480" height="38" rx="8" transform="rotate(0.3 494 209)" fill="url(#b1aHc)"/>
+          <rect x="560" y="196" width="168" height="26" rx="6" transform="rotate(-1 644 209)" fill="#FF9F36"/>
+        </g>
+
+        <text class="b1aL" x="54" y="66">Sign up: email only</text>
+        <text class="b1aS" x="54" y="82">cloud, region, edition</text>
+        <text class="b1aL" x="272" y="74">30 days from the sign-up date</text>
+        <text class="b1aL" x="776" y="66">Ends:</text>
+        <text class="b1aS" x="776" y="82">suspended</text>
+        <text class="b1aL" x="40" y="146">400 USD balance</text>
+        <text class="b1aS" x="40" y="162">= 133.3 credits at 3.00</text>
+        <text class="b1aL" x="282" y="156">8 builder sessions: about 2.1 credits</text>
+        <text class="b1aL" x="40" y="204">X-Small never</text>
+        <text class="b1aS" x="40" y="220">suspended, 30 days</text>
+        <text class="b1aL" x="272" y="214">720 credits: gone in about 5.5 days</text>
+        <text class="b1aL" x="570" y="214">the trial ends here</text>
+        <text class="b1aN" x="40" y="254">Balance and price as read 7 December 2026 (sign-up page; Consumption Table, Enterprise, AWS US East). Re-verify.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the course needs about 2 credits; a warehouse left running needs 24 a day</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>How the trial ends, and what it leaves out<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>"At the end of the trial, the account is suspended." You can still log in, but you cannot use any features, and "any unused free usage balance expires" if you have not upgraded. Storage counts too: it is "subtracted from your free usage balance based on the standard On-Demand cost of a TB in your cloud platform and region." Five things are not available on trials, per the same page: external network access, hybrid tables, outbound private connectivity, Snowflake Openflow and Duo MFA. None of the eight sessions needs them.</p>
+        <p>One more line matters for builder session 8: "AI features are disabled by default on self-service trial accounts until you add a credit card to the account." Adding a card "doesn't upgrade the trial to a paid account or end the trial period." Session 8 shows its AI function call either way, so you can choose not to add one.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>The arithmetic behind "about 2.1 credits"<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The course's credits engine replays a constructed plan of statements for each builder session on an X-Small warehouse with auto-suspend at 60 seconds, applying Snowflake's documented rules: per-second billing "with a 60-second minimum each time the warehouse starts", and nothing while suspended. The eight plans come to 0.266, 0.344, 0.489, 0.141, 0.344, 0.198, 0.178 and 0.163 credits, about 2.122 in total, or 6.37 USD at 3.00 USD per credit. Your real clicks will differ, mostly by how long you leave the warehouse idle between statements. The same engine runs the bench in session 8; its Python twin produced the "real output" box in step 7 below.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The trial that died on a Saturday.</strong> A learner creates a Medium warehouse on Friday evening, sets auto-suspend to zero because the docs say "0 or NULL" means it never suspends and they wanted no cold starts, and closes the laptop. At 4 credits an hour the 133-credit balance lasts about 33 hours. The story is constructed; the rate and the setting are from the docs.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers Snowsight and the four settings of a session's context</span>
+      <h2>Role, warehouse, database, schema</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Snowsight is Snowflake's web interface, and in it you write SQL in a worksheet. Menu names move between releases, so these pages name the commands, not the clicks. Every statement runs inside a session context of four parts. The role decides what you may do: "Every active user session has a current role, also referred to as a primary role" (Overview of Access Control). The warehouse decides whose meter runs: a warehouse auto-resumes "when any statement that requires a warehouse is submitted and the warehouse is the current warehouse for the session" (Overview of warehouses). The database and schema decide where an unqualified name like <code>ORDERS</code> points.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A worksheet with four context settings above it: role SYSADMIN, which decides what you may do; warehouse LEARN_WH, highlighted, which decides whose meter runs; database RAW and schema ORDERS, which decide where an unqualified table name points. An arrow shows the statement SELECT star FROM ORDERS resolving to RAW.ORDERS.ORDERS, run as SYSADMIN on LEARN_WH.">
+        <defs>
+          <filter id="b1bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="37" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="b1bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b1bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b1bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b1bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b1bInk { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b1bM { font: 600 12px ui-monospace, Menlo, monospace; fill: #10222E; }
+          .b1bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="b1bH" x="40" y="26">FOUR SETTINGS DECIDE WHAT ONE LINE OF SQL MEANS</text>
+
+        <g filter="url(#b1bSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="42" width="185" height="56" rx="10" transform="rotate(-1 132 70)" fill="#DDF3FC"/>
+          <rect x="245" y="42" width="185" height="56" rx="10" transform="rotate(0.8 337 70)" fill="#FF9F36"/>
+          <rect x="450" y="42" width="185" height="56" rx="10" transform="rotate(-0.7 542 70)" fill="#DDF3FC"/>
+          <rect x="655" y="42" width="185" height="56" rx="10" transform="rotate(1 747 70)" fill="#DDF3FC"/>
+          <rect x="40" y="128" width="380" height="44" rx="8" transform="rotate(-0.4 230 150)" fill="#FFFFFF"/>
+          <path d="M426 150 L486 150" marker-end="url(#b1bAr)"/>
+          <rect x="490" y="128" width="350" height="44" rx="8" transform="rotate(0.4 665 150)" fill="#EAF7FD"/>
+        </g>
+
+        <text class="b1bL" x="54" y="66">ROLE  SYSADMIN</text>
+        <text class="b1bS" x="54" y="84">what you may do</text>
+        <text class="b1bL" x="259" y="66">WAREHOUSE  LEARN_WH</text>
+        <text class="b1bInk" x="259" y="84">whose meter runs</text>
+        <text class="b1bL" x="464" y="66">DATABASE  RAW</text>
+        <text class="b1bS" x="464" y="84">where names point</text>
+        <text class="b1bL" x="669" y="66">SCHEMA  ORDERS</text>
+        <text class="b1bS" x="669" y="84">where names point</text>
+        <text class="b1bM" x="58" y="155">SELECT * FROM ORDERS;</text>
+        <text class="b1bM" x="506" y="155">RAW.ORDERS.ORDERS</text>
+        <text class="b1bS" x="506" y="194">run as SYSADMIN, billed to LEARN_WH</text>
+        <text class="b1bN" x="40" y="232">Change any one setting and the same line can fail, read another table, or bill another warehouse.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange setting is the one that costs money</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Setting the context in SQL<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Four <code>USE</code> commands set the four parts. "you can execute the USE ROLE or USE SECONDARY ROLES command to change the current primary or secondary roles", and if you name no role, "If no role was specified and a default role has been set for the connecting user, that role becomes the current role." Write the context at the top of every worksheet so the next reader knows what it ran as.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · the four context lines</span>USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+USE DATABASE RAW;
+USE SCHEMA ORDERS;</div>
+        <p>Do daily work as SYSADMIN, not ACCOUNTADMIN. Snowflake's best-practice page says "do not make ACCOUNTADMIN the default role for any users in the system"; SYSADMIN is the role "that has privileges to create warehouses and databases (and other objects) in an account." Session 4 builds Quillbank's own roles under it.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Secondary roles, in one paragraph<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A session can also have secondary roles, whose privileges count alongside the primary role's. Snowflake's docs give the user property DEFAULT_SECONDARY_ROLES a default of <code>('ALL')</code>, every role granted to the user. There is one exception that catches people: "Authorization to execute CREATE &lt;object&gt; statements comes from the primary role only." So you can read a table through a secondary role but not create one with it. Builder session 4 tests both halves.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The query that billed the wrong team.</strong> An analyst copies a worksheet from a colleague. It starts with <code>USE WAREHOUSE TRANSFORM_WH</code>, so every ad hoc query for a week resumes the engineering team's Medium warehouse instead of the analysts' Small one. Nothing failed; the meter just moved. The story is constructed.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers auto-suspend, the 60-second minimum and resource monitors</span>
+      <h2>A warehouse that stops itself, and a monitor that stops it harder</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Three documented rules set the cost of a learning session. Billing is "per-second billing (with a 60-second minimum each time the warehouse starts)". Auto-suspend is on by default, and the CREATE WAREHOUSE default is "600 (the warehouse suspends automatically after 10 minutes of inactivity)"; "Setting a 0 or NULL value means the warehouse never suspends." And "When a warehouse is suspended, it does not use any credits." For a learner who runs a statement, reads, and runs another, 60 seconds is the better setting: each pause longer than a minute costs nothing, and each restart costs at most a minute.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 246" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two timelines for the same three statements, each a few seconds long, a few minutes apart. Top, auto-suspend 600 seconds: the warehouse stays on, billed, through every gap and for ten minutes after the last statement, highlighted. Bottom, auto-suspend 60 seconds: three short billed blocks, each at least 60 seconds, with unbilled gaps between them. Below, a resource monitor at 80 percent notifies and at 100 percent suspends the warehouse.">
+        <defs>
+          <filter id="b1cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="41" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b1cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+        </defs>
+        <style>
+          .b1cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b1cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b1cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b1cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="b1cH" x="40" y="26">SAME THREE STATEMENTS, TWO AUTO-SUSPEND SETTINGS</text>
+
+        <g filter="url(#b1cSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="230" y="52" width="580" height="28" rx="6" transform="rotate(-0.3 520 66)" fill="#FF9F36"/>
+          <rect x="230" y="114" width="44" height="28" rx="6" fill="#29B5E8"/>
+          <rect x="420" y="114" width="44" height="28" rx="6" fill="#29B5E8"/>
+          <rect x="600" y="114" width="44" height="28" rx="6" fill="#29B5E8"/>
+          <path d="M236 160 L236 150 M426 160 L426 150 M606 160 L606 150"/>
+          <rect x="40" y="178" width="800" height="34" rx="8" transform="rotate(0.2 440 195)" fill="url(#b1cHc)"/>
+        </g>
+
+        <text class="b1cL" x="40" y="62">Suspend after 600 s</text>
+        <text class="b1cS" x="40" y="78">the SQL default</text>
+        <text class="b1cL" x="380" y="70">billed the whole time</text>
+        <text class="b1cL" x="40" y="124">Suspend after 60 s</text>
+        <text class="b1cS" x="40" y="140">what LEARN_WH uses</text>
+        <text class="b1cS" x="290" y="132">not billed</text>
+        <text class="b1cS" x="480" y="132">not billed</text>
+        <text class="b1cS" x="660" y="132">not billed</text>
+        <text class="b1cS" x="248" y="170">each block: at least 60 s billed</text>
+        <text class="b1cL" x="54" y="200">RESOURCE MONITOR: notify at 80%, suspend at 100% of a credit quota</text>
+        <text class="b1cN" x="40" y="236">Illustrative timeline, not to scale. The monitor covers warehouses only, not serverless features or AI services.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange bar is idle time you pay for</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Resource monitors, and what they do not watch<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A resource monitor sets a credit quota and actions at thresholds: notify, suspend (which lets running queries finish) or suspend immediately (which cancels them). "Only users with the ACCOUNTADMIN role can create a resource monitor", and by default the used credits "reset to 0 at the beginning of each calendar month". Two limits matter. "Resource monitors work for warehouses only. You can't use a resource monitor to track spending associated with serverless features and AI services"; for those, Snowflake says "use a budget instead". And "Resource monitor limits do not take into account the daily 10% adjustment for cloud services."</p>
+        <p>For the trial, a 20-credit monthly monitor on LEARN_WH is generous: ten times the course's whole budget, and less than a sixth of the balance. A runaway warehouse stops long before the trial does.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Gen1 or Gen2: which rate your warehouse bills at<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The docs disagree with themselves on 7 December 2026. The Overview of warehouses page says second-generation warehouses "currently are not the default when you create a standard warehouse"; the CREATE WAREHOUSE reference and the Gen2 page both give the default as <code>GENERATION = '2'</code>. The Service Consumption Table bills a Gen2 X-Small at 1.35 credits an hour on AWS and Google Cloud and 1.25 on Azure, against 1 for Gen1. The budget boxes on these pages use Gen1 rates and give the Gen2 figure beside them. Run <code>SHOW WAREHOUSES</code> after step 3 and read the generation your trial gave you; builder session 3 times both.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The monitor that missed the bill.</strong> A team sets an account resource monitor and relaxes. The month's surprise comes from a serverless feature refreshing a table every minute, which the monitor never saw because it watches warehouses only. A budget would have caught it. The story is a constructed composite; the two limits are quoted from the resource monitor page above.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>LEARN_WH, its monitor and Quillbank's first table</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">Seven steps. Step 1 installs the local tools for all eight builder sessions. Steps 2 to 6 run in your trial worksheet: these pages could not log in, so the SQL is shown and the replies are what to look for, not copied output. Step 7 really ran on a laptop: the course's credits engine prices your trial.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 196" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five boxes in a row, the build-along: create LEARN_WH X-Small with auto-suspend 60 seconds; attach a resource monitor of 20 credits that notifies at 80 percent and suspends at 100 percent, highlighted; create database RAW and schema ORDERS; create table ORDERS and insert five constructed rows; suspend the warehouse. Below, the budget: about 0.266 credits for the session.">
+        <defs>
+          <filter id="b1dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="47" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="b1dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b1dH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b1dL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b1dS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b1dI { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b1dN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="b1dH" x="40" y="26">FIVE MOVES IN THE WORKSHEET</text>
+
+        <g filter="url(#b1dSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="44" width="140" height="80" rx="10" transform="rotate(-1 110 84)" fill="#DDF3FC"/>
+          <path d="M184 84 L202 84" marker-end="url(#b1dAr)"/>
+          <rect x="206" y="44" width="140" height="80" rx="10" transform="rotate(0.8 276 84)" fill="#FF9F36"/>
+          <path d="M350 84 L368 84" marker-end="url(#b1dAr)"/>
+          <rect x="372" y="44" width="140" height="80" rx="10" transform="rotate(-0.6 442 84)" fill="#DDF3FC"/>
+          <path d="M516 84 L534 84" marker-end="url(#b1dAr)"/>
+          <rect x="538" y="44" width="140" height="80" rx="10" transform="rotate(0.9 608 84)" fill="#DDF3FC"/>
+          <path d="M682 84 L700 84" marker-end="url(#b1dAr)"/>
+          <rect x="704" y="44" width="136" height="80" rx="10" transform="rotate(-0.8 772 84)" fill="#EAF7FD"/>
+        </g>
+
+        <text class="b1dL" x="52" y="72">LEARN_WH</text>
+        <text class="b1dS" x="52" y="90">X-Small</text>
+        <text class="b1dS" x="52" y="106">suspend 60 s</text>
+        <text class="b1dL" x="218" y="72">Monitor</text>
+        <text class="b1dI" x="218" y="90">20 credits a month</text>
+        <text class="b1dI" x="218" y="106">80% note, 100% stop</text>
+        <text class="b1dL" x="384" y="72">RAW.ORDERS</text>
+        <text class="b1dS" x="384" y="90">database and</text>
+        <text class="b1dS" x="384" y="106">schema</text>
+        <text class="b1dL" x="550" y="72">ORDERS</text>
+        <text class="b1dS" x="550" y="90">5 constructed rows</text>
+        <text class="b1dS" x="550" y="106">then a SELECT</text>
+        <text class="b1dL" x="716" y="72">SUSPEND</text>
+        <text class="b1dS" x="716" y="90">stop the meter</text>
+        <text class="b1dS" x="716" y="106">by hand</text>
+        <text class="b1dN" x="40" y="164">Budget for these five moves and their checks: about 0.266 credits (Gen1 X-Small), computed, not guessed.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange box is the one that protects the other seven sessions</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Set up the laptop once, for all eight sessions.</strong> These pins installed and ran on 7 December 2026 on Python 3.11.11; pandas 2.3.3 came with the Snowpark package. DuckDB runs the local half of session 2, and Snowpark's local testing mode runs session 7 without an account.</p>
+        <div class="prompt-box good"><span class="label">★ Step 1 · setup for builder sessions 1 to 8 (verified 7 December 2026, Python 3.11)</span>python -m venv .venv &amp;&amp; . .venv/bin/activate
+pip install duckdb==2.0.1 "snowflake-snowpark-python[pandas]==1.59.0"
+python -c "import duckdb, snowflake.snowpark; print(duckdb.__version__)"</div>
+      </div>
+      <div class="step">
+        <p><strong>Sign up and open a worksheet.</strong> On the sign-up form choose Enterprise, AWS and a region near you; the prices on these pages are AWS US East. Confirm the email, log in to Snowsight, and create a new SQL worksheet. Leave AI features off unless you want to add a card; nothing before session 8 needs them.</p>
+      </div>
+      <div class="step">
+        <p><strong>Create LEARN_WH so it starts suspended and stops after a minute.</strong> <code>INITIALLY_SUSPENDED</code> means creating the warehouse does not start the meter.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 3</span>USE ROLE SYSADMIN;
+CREATE WAREHOUSE IF NOT EXISTS LEARN_WH
+  WAREHOUSE_SIZE = 'XSMALL'
+  AUTO_SUSPEND = 60
+  AUTO_RESUME = TRUE
+  INITIALLY_SUSPENDED = TRUE;
+SHOW WAREHOUSES LIKE 'LEARN_WH';</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>One row for LEARN_WH. Look for: state SUSPENDED, size X-Small, auto_suspend 60, auto_resume true,
+and the generation column if your account shows one. Owner is SYSADMIN. Timestamps are yours.</div>
+      </div>
+      <div class="step">
+        <p><strong>Put a resource monitor on it.</strong> Only ACCOUNTADMIN can create one, so switch role for two statements and switch straight back.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 4</span>USE ROLE ACCOUNTADMIN;
+CREATE RESOURCE MONITOR LEARN_GUARD
+  WITH CREDIT_QUOTA = 20
+  FREQUENCY = MONTHLY
+  START_TIMESTAMP = IMMEDIATELY
+  TRIGGERS ON 80 PERCENT DO NOTIFY
+           ON 100 PERCENT DO SUSPEND;
+ALTER WAREHOUSE LEARN_WH SET RESOURCE_MONITOR = LEARN_GUARD;
+USE ROLE SYSADMIN;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>"Resource monitor LEARN_GUARD successfully created." then "Statement executed successfully."
+SHOW RESOURCE MONITORS (as ACCOUNTADMIN) lists LEARN_GUARD with credit_quota 20 and used_credits near 0.</div>
+      </div>
+      <div class="step">
+        <p><strong>Create the database, schema and first table, and set the context.</strong> The five rows are constructed Quillbank orders. This is the first statement that needs a warehouse, so LEARN_WH resumes here and its first 60 seconds are billed.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 5</span>CREATE DATABASE IF NOT EXISTS RAW;
+CREATE SCHEMA IF NOT EXISTS RAW.ORDERS;
+USE WAREHOUSE LEARN_WH;
+USE SCHEMA RAW.ORDERS;
+
+CREATE OR REPLACE TABLE ORDERS (
+  ORDER_ID     NUMBER,
+  ORDERED_AT   TIMESTAMP_NTZ,
+  CUSTOMER_ID  NUMBER,
+  CHANNEL      VARCHAR,
+  TOTAL_USD    NUMBER(10,2)
+);
+INSERT INTO ORDERS VALUES
+  (100001, '2026-11-30 08:14:00', 501, 'web',    189.00),
+  (100002, '2026-11-30 08:31:00', 502, 'app',     64.50),
+  (100003, '2026-11-30 09:02:00', 501, 'web',     42.00),
+  (100004, '2026-11-30 09:47:00', 503, 'web',    310.25),
+  (100005, '2026-11-30 10:05:00', 504, 'app',     18.99);
+
+SELECT CHANNEL, COUNT(*) AS ORDERS, SUM(TOTAL_USD) AS REVENUE_USD
+FROM ORDERS GROUP BY CHANNEL ORDER BY CHANNEL;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>CHANNEL  ORDERS  REVENUE_USD
+app      2        83.49
+web      3       541.25
+These sums follow from the five constructed rows; Snowsight shows them as a result grid.</div>
+      </div>
+      <div class="step">
+        <p><strong>Stop the meter by hand, then check what you spent.</strong> Auto-suspend would stop LEARN_WH within about a minute anyway; suspending by hand is the habit. The usage view in the shared SNOWFLAKE database is not instant; these pages did not read its latency, so read it tomorrow.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 6</span>ALTER WAREHOUSE LEARN_WH SUSPEND;
+
+-- tomorrow, as ACCOUNTADMIN:
+SELECT WAREHOUSE_NAME, SUM(CREDITS_USED) AS CREDITS
+FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
+WHERE START_TIME &gt;= DATEADD('day', -2, CURRENT_TIMESTAMP())
+GROUP BY WAREHOUSE_NAME;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>One row for LEARN_WH with a small fraction of a credit, of the same order as the budget box (about 0.27).
+Yours depends on how long LEARN_WH sat idle between your statements.</div>
+      </div>
+      <div class="step">
+        <p><strong>Price the whole trial with the course's credits engine.</strong> This step really ran: the Python twin of the bench's engine, Python 3.11.11, on 7 December 2026, with the 400 USD balance and the 3.00 USD Enterprise price for AWS US East.</p>
+        <div class="prompt-box good"><span class="label">★ Step 7 · the trial budget (real output)</span>trial balance USD 400.0 at 3.0 USD per credit = 133.3 credits
+one XS warehouse running a full hour = 1 credit; an XS left on for 30 days = 720 credits
+b1 about 0.266 credits
+b2 about 0.344 credits
+b3 about 0.489 credits
+b4 about 0.141 credits
+b5 about 0.344 credits
+b6 about 0.198 credits
+b7 about 0.178 credits
+b8 about 0.163 credits
+all eight builder sessions about 2.122 credits = 6.37 USD</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ The setup that ends the trial early</span>CREATE WAREHOUSE LEARN_WH WAREHOUSE_SIZE = 'LARGE' AUTO_SUSPEND = 0;
+-- 8 credits an hour, never suspends: the balance is gone in under 17 hours
+-- and no resource monitor is watching it</div>
+
+    <div class="callout tip">
+      <p><strong>Start every worksheet with the four USE lines.</strong> A worksheet that names its role and warehouse at the top can be shared without moving anyone's meter, and when a statement fails you can see at once which of the four settings it ran under.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 2</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Read your generation.</strong> Run <code>SHOW WAREHOUSES</code> and note whether LEARN_WH is Gen1 or Gen2. Multiply the budget boxes by 1.35 if it is Gen2 on AWS.</li>
+      <li><strong>Read the 60-second rule twice.</strong> Suspend LEARN_WH, run one tiny SELECT, suspend again, and repeat three times. Tomorrow, compare the metering history: three resumes, three minimums.</li>
+      <li><strong>Add a second constructed row set.</strong> Insert five more orders for 1 December 2026 and rerun the channel query. Keep them; session 2 loads more.</li>
+      <li><strong>Find the sample data.</strong> Look for the shared sample database in your trial and note one table name. Session 2 loads Quillbank's own files instead.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and builder session 1 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">1 · You run three short statements a few minutes apart on an X-Small warehouse. Which auto-suspend setting bills least?</p>
+      <button class="qopt" type="button">A · 0, so it never pays a restart</button>
+      <button class="qopt" type="button">B · 600, the SQL default</button>
+      <button class="qopt" type="button">C · 60: every gap longer than a minute is unbilled, and each restart costs at most a minute</button>
+      <button class="qopt" type="button">D · It makes no difference; billing is per query</button>
+      <p class="qwhy">Billing is per second while the warehouse runs, with a 60-second minimum on each start, and nothing while suspended. 0 means it never suspends; 600 bills ten idle minutes after the last statement.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">2 · Quillbank's account resource monitor never fired, but the month's bill jumped because of a serverless feature. Why?</p>
+      <button class="qopt" type="button">A · The monitor was on the wrong warehouse</button>
+      <button class="qopt" type="button">B · Resource monitors work for warehouses only; serverless features and AI services need a budget</button>
+      <button class="qopt" type="button">C · Monitors only run on Business Critical</button>
+      <button class="qopt" type="button">D · The 10% cloud services rule hid it</button>
+      <p class="qwhy">The resource monitor page: "Resource monitors work for warehouses only. You can't use a resource monitor to track spending associated with serverless features and AI services." It points to budgets for those.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">3 · The same <code>SELECT * FROM ORDERS</code> works for a colleague and fails for you. Which setting is NOT a reason it could behave differently?</p>
+      <button class="qopt" type="button">A · Your current role</button>
+      <button class="qopt" type="button">B · Your current database and schema</button>
+      <button class="qopt" type="button">C · Your current warehouse</button>
+      <button class="qopt" type="button">D · The trial's remaining balance being under 100 USD</button>
+      <p class="qwhy">Role decides what you may do, database and schema decide where the name points, and the warehouse must be usable and set. A balance above zero does not change what one statement means.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Trial sign-up, length, end, exclusions, AI and the card</span><span class="note">Trial accounts, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The 400 USD balance and the Enterprise default</span><span class="note">Snowflake trial sign-up page, signup.snowflake.com, read 7 December 2026; campaign variants exist</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Primary role, USE ROLE, default role, secondary roles</span><span class="note">Overview of Access Control; Access control best practices, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Per-second billing, 60-second minimum, auto-suspend defaults</span><span class="note">Overview of warehouses; Understanding compute cost; CREATE WAREHOUSE, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Resource monitors and budgets</span><span class="note">Working with resource monitors; CREATE RESOURCE MONITOR; Budgets, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Gen1 and Gen2 rates, 3.00 USD per Enterprise credit</span><span class="note">Snowflake Service Consumption Table, effective 3 December 2026, read 7 December 2026; re-verify before delivery</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">The session budgets and the trial arithmetic</span><span class="note">Derived by the course's credits engine on constructed plans; real output, Python 3.11.11</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Snowsight menus</span><span class="note">Not taught click by click: menu names move between releases</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Builder session 1 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>The trial</b><span>30 days or the balance, whichever ends first. Email only. Pick Enterprise.</span></div>
+      <div class="cheat-item"><b>The context</b><span>USE ROLE, USE WAREHOUSE, USE DATABASE, USE SCHEMA at the top of every worksheet.</span></div>
+      <div class="cheat-item"><b>The meter</b><span>Per second, 60-second minimum per start, nothing while suspended.</span></div>
+      <div class="cheat-item"><b>Auto-suspend</b><span>SQL default 600. 0 or NULL never suspends. Learners: 60.</span></div>
+      <div class="cheat-item"><b>The guard</b><span>Resource monitor, ACCOUNTADMIN only, warehouses only. Budgets for the rest.</span></div>
+      <div class="cheat-item"><b>The budget</b><span>About 2.1 credits for all eight sessions, Gen1 X-Small. Gen2: times 1.35 on AWS.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>Quillbank's files arrive. Session 2 stages CSV and JSON files, loads them with COPY INTO, reads the clickstream as VARIANT with FLATTEN, and runs the same flattening on a laptop with DuckDB to see the shape before it costs a credit.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Builder session 1 of 8 · learn-snowflake-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="../index.html">← Course home</a> &nbsp;·&nbsp; <a href="b2-loading-data-with-stages-and-copy.html">Next: Loading data with stages and COPY →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>

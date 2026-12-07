@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Leader session 5 of 6. Sharing without copying: Secure Data Sharing as grants on objects rather than files, the same-region rule for direct shares, reader accounts for partners without Snowflake, private and public listings, auto-fulfillment across regions and what it costs, and Data Clean Rooms, planned for a constructed retailer's suppliers.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Sharing without copying - learn snowflake with phoebe">
+<meta property="og:description" content="Leader session 5 of 6. With Secure Data Sharing no data is copied between accounts; consumers pay only for compute. A direct share needs the same region; crossing one costs replication, storage and egress at 20 or 90 USD per TB from AWS US East. Re-verify before delivery.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/courses/a5-sharing-without-copying.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Sharing without copying - learn snowflake with phoebe">
+<meta name="twitter:description" content="Leader session 5 of 6. Shares, reader accounts, listings, clean rooms, and who pays for what.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Leader session 5 · Sharing without copying - learn snowflake with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=1">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-snowflake-with-phoebe</a> / Leader session 5 of 6</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Snowflake with Phoebe · Leader track · Session 5 of 6</div>
+    <h1>Sharing <span class="accent">without copying</span></h1>
+    <p class="sub">Every data team ships data to someone outside it: suppliers, partners, a parent company. The usual way is a file, and a file is a copy that goes stale, goes to the wrong inbox and never comes back. Snowflake's way is a share: a set of grants that lets another account query your tables in place, live, with no copy made. Tonight we plan Quillbank Outfitters' supplier feeds, Quillbank being a constructed online outdoor-gear retailer, and read who pays for what when the partner has no Snowflake account or sits in another region.</p>
+    <div class="chip-row">
+      <span class="chip level">🟠 Applied</span>
+      <span class="chip audience">Data and AI leaders, managers, architects</span>
+      <span class="chip audience">No code, no account</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Shares, reader accounts, listings, regions</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: Quillbank's sharing decisions</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Quillbank sends weekly sell-through to its suppliers: what sold, where, and how much stock is left. Session 1 put that in its own database, SHARED_SUPPLIERS, and session 3 gave it its own role, SUPPLIER_SHARE_ADMIN. Tonight decides how three constructed consumers receive it: supplier A, which runs Snowflake in the same region; supplier B, which has no Snowflake account at all; and a marketing partner on Snowflake in another region. Each one needs a different mechanism, and each mechanism moves a different line of the bill from session 2. Quillbank and its consumers are constructed; the Snowflake facts were read at docs.snowflake.com on 7 December 2026.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A sharing decision sheet: for each consumer, the mechanism, who pays for the compute and who pays for storage and transfer. Plus the rule of thumb that fits on a sticky note: a direct share is free to make and moves no data, but only within one region; a reader account means you pay the partner's compute; and leaving the region costs replication, storage and egress, at 20 USD per TB to another region on AWS and 90 USD per TB to another cloud from AWS US East (Service Consumption Table, read 7 December 2026; re-verify before delivery).</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers Secure Data Sharing</span>
+      <h2>A share is a set of grants, not a file</h2>
+      <span class="tag concept">6 min live</span>
+    </div>
+    <p class="lede">About Secure Data Sharing opens with the sentence that changes how a leader thinks about feeds: "With Secure Data Sharing, no actual data is copied or transferred between accounts." The provider creates a share, grants it privileges on a database and the objects in it, and adds the consumer's account. The consumer sees a read-only database and queries it with its own warehouse. Nothing is exported, so nothing goes stale: the consumer reads the provider's tables as they are at the moment of the query.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two accounts in the same region. Left, the provider, the constructed account quillbank: the database SHARED_SUPPLIERS holds a secure view of weekly sell-through; a highlighted share object holds grants, USAGE on the database and SELECT on the view; at the bottom, storage, where the bytes stay, paid by Quillbank, which is implied rather than stated. Right, the consumer, supplier A: a read-only database created from the share, queried by the supplier's own warehouse, whose compute the supplier pays for. An arrow runs from the share to the consumer's database; no data is copied.">
+        <defs>
+          <filter id="a5aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a5aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a5aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a5aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a5aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a5aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a5aInk { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a5aA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .a5aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a5aH" x="40" y="26">SECURE DATA SHARING IN ONE REGION (CONSTRUCTED QUILLBANK)</text>
+
+        <g filter="url(#a5aSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="44" width="400" height="256" rx="12" transform="rotate(-0.3 240 172)" fill="#FFFFFF"/>
+          <rect x="60" y="86" width="200" height="116" rx="8" transform="rotate(0.5 160 144)" fill="#DDF3FC"/>
+          <rect x="76" y="132" width="168" height="54" rx="6" fill="url(#a5aHc)"/>
+          <path d="M262 144 L286 144" marker-end="url(#a5aAr)"/>
+          <rect x="290" y="86" width="134" height="116" rx="8" transform="rotate(-0.8 357 144)" fill="#FF9F36"/>
+          <rect x="60" y="226" width="364" height="56" rx="8" transform="rotate(0.3 242 254)" fill="url(#a5aHc)"/>
+          <path d="M426 140 L516 130" marker-end="url(#a5aAr)"/>
+          <rect x="500" y="44" width="340" height="256" rx="12" transform="rotate(0.3 670 172)" fill="#FFFFFF"/>
+          <rect x="520" y="96" width="300" height="70" rx="8" transform="rotate(-0.5 670 131)" fill="#FFFFFF" stroke-dasharray="6 5"/>
+          <path d="M610 204 L610 172" marker-end="url(#a5aAr)"/>
+          <rect x="520" y="208" width="190" height="40" rx="8" transform="rotate(0.6 615 228)" fill="#29B5E8"/>
+        </g>
+
+        <text class="a5aA" x="56" y="68">ACCOUNT quillbank, THE PROVIDER</text>
+        <text class="a5aL" x="74" y="110">SHARED_SUPPLIERS</text>
+        <text class="a5aS" x="74" y="126">a database</text>
+        <text class="a5aL" x="88" y="164">the secure view</text>
+        <text class="a5aL" x="304" y="110">share</text>
+        <text class="a5aInk" x="304" y="134">grants only:</text>
+        <text class="a5aInk" x="304" y="154">USAGE on database</text>
+        <text class="a5aInk" x="304" y="174">SELECT on the view</text>
+        <text class="a5aL" x="76" y="250">storage: the bytes stay here</text>
+        <text class="a5aS" x="76" y="270">paid by Quillbank (implied, not stated)</text>
+        <text class="a5aA" x="516" y="68">SUPPLIER A, THE CONSUMER, SAME REGION</text>
+        <text class="a5aL" x="536" y="126">read-only database from the share</text>
+        <text class="a5aS" x="536" y="148">queries see the provider's current data</text>
+        <text class="a5aL" x="534" y="233">supplier's warehouse</text>
+        <text class="a5aS" x="520" y="276">the supplier pays only for this compute</text>
+        <text class="a5aN" x="40" y="326">"no actual data is copied or transferred between accounts": the arrow carries grants, not rows.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange share holds no data at all; revoke a grant on it and the supplier's view of the table ends at once</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>A share is grants, not data<span class="mini">4 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>"Shares are named Snowflake objects that encapsulate all of the information required to share a database." What a share holds is privileges: USAGE on the database and schema, SELECT on the tables or views the consumer may read. The docs give two ways to put them there: "Option 1: Grant privileges on objects to a share via a database role", or, the second option, grant them directly to the share. Either way, session 3's model applies: the consumer can read exactly what the grants allow and nothing else.</p>
+        <p>What goes into a share is usually a secure view, not a raw table, because a view lets Quillbank choose the rows and columns each supplier sees. As we read the page in summary, secure views can be shared, and ordinary views only in a share created with SECURE_OBJECTS_ONLY set to FALSE; builder session 8 writes the secure view and the share by hand on the <a href="b8-the-credits-and-roles-bench.html">credits and roles bench</a> page.</p>
+        <p>Who pays: "The only charges to consumers are for the compute resources" they use to query the shared data. The storage stays in Quillbank's account, so Quillbank pays for it; that is implied by the model rather than said in one sentence. At Quillbank the share is made by SUPPLIER_SHARE_ADMIN, and the privilege behind that has a gatekeeper: CREATE SHARE "Must be granted by the ACCOUNTADMIN role." On the consumer side, IMPORTED PRIVILEGES "Enables roles other than the owning role to access a shared database", which is how supplier A lets its own analysts in.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Same region only, for a direct share<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The limit is one line in About Secure Data Sharing: "A direct share works only with accounts in the same region." Supplier A qualifies because it runs in the same region as Quillbank. A consumer in another region, or on another cloud, cannot receive a direct share at all. There are two documented ways across. Listings with auto-fulfillment, Part 2 and Part 3, replicate the shared product to the other region for you. Or the provider replicates the database itself: "Replication is supported across regions and across cloud platforms." Both make a copy in the other region, which is exactly what a direct share avoids, and both cost money, which Part 3 prices.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The weekly CSV export that went to the wrong supplier.</strong> A scheduled job writes each supplier's sell-through to a CSV and emails it on Monday morning. One week a mapping table is edited, the job pairs the wrong file with the wrong address, and a supplier receives a competitor's numbers. The file cannot be recalled. With a share, each supplier reads a secure view filtered to its own rows, and a mistake is fixed by changing the view, which takes effect for every later query. The story is constructed.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers reader accounts and listings</span>
+      <h2>Three kinds of consumer, three ways to reach them</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">A direct share assumes the consumer has a Snowflake account in your region. Two other shapes cover the rest. A reader account is a small Snowflake account the provider creates for a partner who has none, and the provider pays for everything it runs. A listing wraps a share with a description and terms, offered privately to named consumers or publicly on the Snowflake Marketplace, and it can reach other regions through auto-fulfillment.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 322" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three consumer shapes side by side. A Snowflake customer: its own account, a direct share in the same region, mounted as a database; it pays its own compute, and the provider pays storage, implied. A reader account, highlighted: created by Quillbank for a supplier with no account, reading only from Quillbank; Quillbank pays all of it, including the warehouses in the reader account. A listing: private to named consumers or public on the Snowflake Marketplace, reaching other regions through auto-fulfillment; the consumer pays its compute and the provider pays the fulfillment costs.">
+        <defs>
+          <filter id="a5bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="12" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a5bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a5bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a5bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a5bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a5bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a5bW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a5bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a5bH" x="40" y="26">WHO THE CONSUMER IS DECIDES THE MECHANISM, AND WHO PAYS</text>
+
+        <g filter="url(#a5bSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="44" width="260" height="36" rx="8" transform="rotate(-0.5 170 62)" fill="#11567F" stroke="#11567F"/>
+          <rect x="310" y="44" width="260" height="36" rx="8" transform="rotate(0.5 440 62)" fill="#FF9F36"/>
+          <rect x="580" y="44" width="260" height="36" rx="8" transform="rotate(-0.5 710 62)" fill="#11567F" stroke="#11567F"/>
+          <rect x="40" y="88" width="260" height="204" rx="10" transform="rotate(0.3 170 190)" fill="#FFFFFF"/>
+          <rect x="56" y="104" width="228" height="30" rx="6" fill="#DDF3FC"/>
+          <rect x="56" y="144" width="228" height="30" rx="6" fill="#DDF3FC"/>
+          <rect x="56" y="184" width="228" height="30" rx="6" fill="#DDF3FC"/>
+          <rect x="310" y="88" width="260" height="204" rx="10" transform="rotate(-0.3 440 190)" fill="#FFFFFF"/>
+          <rect x="326" y="104" width="228" height="30" rx="6" fill="#FFF2E3"/>
+          <rect x="326" y="144" width="228" height="30" rx="6" fill="#FFF2E3"/>
+          <rect x="326" y="184" width="228" height="30" rx="6" fill="#FFF2E3"/>
+          <rect x="580" y="88" width="260" height="204" rx="10" transform="rotate(0.3 710 190)" fill="#FFFFFF"/>
+          <rect x="596" y="104" width="228" height="30" rx="6" fill="#DDF3FC"/>
+          <rect x="596" y="144" width="228" height="30" rx="6" fill="#DDF3FC"/>
+          <rect x="596" y="184" width="228" height="30" rx="6" fill="#DDF3FC"/>
+        </g>
+
+        <text class="a5bW" x="56" y="67">A SNOWFLAKE CUSTOMER</text>
+        <text class="a5bL" x="326" y="67">A READER ACCOUNT</text>
+        <text class="a5bW" x="596" y="67">A LISTING</text>
+        <text class="a5bL" x="68" y="124">its own Snowflake account</text>
+        <text class="a5bL" x="68" y="164">direct share, same region</text>
+        <text class="a5bL" x="68" y="204">mounts it as a database</text>
+        <text class="a5bL" x="56" y="246">pays: its own compute</text>
+        <text class="a5bS" x="56" y="268">provider: storage (implied)</text>
+        <text class="a5bL" x="338" y="124">created by Quillbank</text>
+        <text class="a5bL" x="338" y="164">for a partner with no account</text>
+        <text class="a5bL" x="338" y="204">reads only from Quillbank</text>
+        <text class="a5bL" x="326" y="246">pays: Quillbank, all of it</text>
+        <text class="a5bS" x="326" y="268">including the reader's warehouses</text>
+        <text class="a5bL" x="608" y="124">private: named consumers</text>
+        <text class="a5bS" x="608" y="164">public: on the Snowflake Marketplace</text>
+        <text class="a5bS" x="608" y="204">other regions: auto-fulfillment</text>
+        <text class="a5bL" x="596" y="246">pays: the consumer's compute</text>
+        <text class="a5bS" x="596" y="268">provider: the fulfillment costs</text>
+        <text class="a5bN" x="40" y="312">A listing "is an enhanced method of Secure Data Sharing and uses the same provider and consumer model."</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange column is the one where your bill pays for someone else's queries</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>When the supplier has no Snowflake account<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Supplier B has no Snowflake account, and Quillbank does not want to send it files. A reader account is the documented answer. "Each reader account belongs to the provider account that created it", and "The reader account is owned and paid for by your provider account." The cost line is plain in Create and manage reader accounts: "The provider account pays for all credits consumed by warehouses in the reader account." And the account is narrow by design: "a reader account can only consume data from the provider account that created it."</p>
+        <p>For a leader, that turns a sharing decision into a budgeting one. A reader account puts a partner's queries on your meter, so it needs the same treatment as any Quillbank warehouse in session 2: a small size, a short auto-suspend, and a resource monitor, because the people running the queries do not see your bill. Keep it for partners who genuinely cannot get their own account.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Listings and the Marketplace<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>About listings: "A listing is an enhanced method of Secure Data Sharing and uses the same provider and consumer model." A listing adds what a bare share lacks, a description of the data product and the terms of use, and it is offered one of two ways: "Privately, available only to specific consumers." or "Publicly, visible on the Snowflake Marketplace." Quillbank would use a private listing for named partners; a public listing is a product decision, not a data-team one.</p>
+        <p>Listings are also the documented route across regions. Auto-fulfillment lets providers "automatically replicate your data product to other Snowflake regions without having to manually replicate data", and the same page warns: "When you make a data product available in other regions, you incur additional costs." Part 3 itemises those costs. Session 5's sharing decisions are made on paper; builder session 8 shows the share statements on the <a href="b8-the-credits-and-roles-bench.html">credits and roles bench</a> page.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The reader account that ran all weekend.</strong> A provider creates a reader account for a small partner and gives it a warehouse with the default settings. The partner's analyst connects a reporting tool that polls every few minutes, the warehouse never suspends, and the provider's bill carries the partner's warehouse for weeks before anyone looks. Every lesson from session 2 applies to a reader account, because it is your meter. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers clean rooms and what crossing a region costs</span>
+      <h2>Clean rooms, and the price of leaving the region</h2>
+      <span class="tag concept">4 min live</span>
+    </div>
+    <p class="lede">Two last cases. A marketing partner wants to match its audience against Quillbank's customers without either side seeing the other's rows: that is what Data Clean Rooms are for. And the same partner runs Snowflake in another region, so even a plain share has to cross a region first. Within a region, "Data transfers within the same region are free." Across one, the provider pays three meters.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 362" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Left, Quillbank's region, AWS US East, holding a listing of sell-through. Right, another region where the constructed marketing partner runs Snowflake, holding an auto-fulfilled copy of the data product and the partner's own warehouse. An arrow labelled auto-fulfillment replicates runs between them. Below, the provider's three meters for the remote region: compute for the refresh work, billed to Quillbank; storage for the copy in the other region; and, highlighted, egress per terabyte moved: 20 US dollars to another region on the same cloud, 90 to another cloud, from AWS US East.">
+        <defs>
+          <filter id="a5cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="19" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a5cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a5cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a5cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a5cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a5cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a5cInk { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a5cA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .a5cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a5cH" x="40" y="26">CROSSING A REGION: AUTO-FULFILLMENT COPIES, AND THE PROVIDER PAYS THREE METERS</text>
+
+        <g filter="url(#a5cSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="44" width="300" height="190" rx="12" transform="rotate(-0.3 190 139)" fill="#FFFFFF"/>
+          <rect x="60" y="90" width="260" height="50" rx="8" fill="url(#a5cHc)"/>
+          <path d="M342 115 L556 115" marker-end="url(#a5cAr)"/>
+          <rect x="540" y="44" width="300" height="190" rx="12" transform="rotate(0.3 690 139)" fill="#FFFFFF"/>
+          <rect x="560" y="90" width="260" height="50" rx="8" fill="#FFFFFF" stroke-dasharray="6 5"/>
+          <rect x="560" y="166" width="200" height="40" rx="8" transform="rotate(-0.6 660 186)" fill="#29B5E8"/>
+          <rect x="40" y="270" width="260" height="62" rx="10" transform="rotate(0.5 170 301)" fill="#DDF3FC"/>
+          <rect x="310" y="270" width="260" height="62" rx="10" transform="rotate(-0.5 440 301)" fill="#FFFFFF"/>
+          <rect x="580" y="270" width="260" height="62" rx="10" transform="rotate(0.5 710 301)" fill="#FF9F36"/>
+        </g>
+
+        <text class="a5cA" x="56" y="68">QUILLBANK'S REGION, AWS US EAST</text>
+        <text class="a5cL" x="76" y="120">listing: sell-through</text>
+        <text class="a5cS" x="56" y="166">a direct share would stop here:</text>
+        <text class="a5cS" x="56" y="184">it works only in the same region</text>
+        <text class="a5cS" x="352" y="100">auto-fulfillment replicates</text>
+        <text class="a5cA" x="556" y="68">ANOTHER REGION: THE PARTNER</text>
+        <text class="a5cL" x="576" y="120">auto-fulfilled copy</text>
+        <text class="a5cL" x="574" y="191">partner's warehouse</text>
+        <text class="a5cS" x="560" y="224">the partner pays this compute</text>
+        <text class="a5cA" x="40" y="258">THE PROVIDER'S BILL FOR ONE REMOTE REGION</text>
+        <text class="a5cL" x="56" y="296">compute</text>
+        <text class="a5cS" x="56" y="316">refresh work, billed to Quillbank</text>
+        <text class="a5cL" x="326" y="296">storage</text>
+        <text class="a5cS" x="326" y="316">the copy in the other region</text>
+        <text class="a5cL" x="596" y="296">egress, per TB moved</text>
+        <text class="a5cInk" x="596" y="316">20 USD same cloud, 90 USD other cloud</text>
+        <text class="a5cN" x="40" y="354">Egress from AWS US East, Service Consumption Table, read 7 December 2026; re-verify before delivery.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange meter is the one that grows with every terabyte that leaves the region</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Clean rooms, honestly<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Snowflake Data Clean Rooms let two parties run agreed analyses across both sides' data without handing the rows over. The Overview of Snowflake Data Clean Rooms page carries a "Generally Available" banner and describes the current model in terms of collaborations: "A collaboration contains resources, including data offerings, templates, and code specs." One requirement belongs on any plan: "Data Providers must use Snowflake Enterprise Edition."</p>
+        <p>Three things we could not settle at source, so we teach them as reported. Clean rooms are reported as unavailable in trial accounts, so builder sessions do not use them. The older provider and consumer clean rooms sit under an end-of-life notice in the docs navigation, and we did not read the date on a Snowflake page. And the design of a clean room analysis, which matching is allowed and what leaves the room, is a privacy and legal question before it is a technical one. Clean rooms move fast: re-verify before delivery.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>The cost of a cross-region share<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Auto-fulfillment costs: fulfillment "incurs usage costs in the same way that regular usage of Snowflake does", and "you still incur costs associated with transferring and storing your data product in other Snowflake regions." Read in summary, those costs are compute for the replication, storage in each remote region and the egress to get there, billed to the provider.</p>
+        <p>The egress price is the one a leader can estimate on the back of an envelope. Understanding data transfer cost: Snowflake "charges a per-byte fee for data egress when users transfer data from a Snowflake account into a different region on the same cloud platform or into a completely different cloud platform." From AWS US East the Service Consumption Table lists 20 USD per TB to another AWS region and 90 USD per TB to another cloud or the internet, and 0 within the region. The storage of the remote copy is billed like any storage, 23 USD per TB-month on demand in AWS US East, and other regions list their own prices. How much data moves depends on how much changes between refreshes, which we cannot know for a constructed partner; that is the number to ask your platform team for. Re-verify every price before delivery.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The free share that crossed an ocean.</strong> A provider hears that shares cost nothing to make and promises a new partner the same weekly feed its local suppliers get. The partner is in another region, so the feed goes out as an auto-fulfilled listing, and the provider's bill gains three new lines: refresh compute, remote storage and egress. None of them is large, all of them recur, and none was in the plan. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Quillbank's sharing decisions</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">No account and no SQL. One row per consumer, four columns: where the consumer is, which mechanism reaches it, who pays its compute, and who pays storage and transfer. Quillbank's three constructed consumers are the worked example. The rules behind each cell are Snowflake's, read at source; who pays storage on a direct share is implied by the model rather than stated in one sentence.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 254" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A hand-drawn decision sheet with five columns: consumer, where, mechanism, compute paid by, storage and transfer. Three constructed rows for Quillbank. Supplier A: Snowflake, same region; direct share; compute paid by supplier A; storage by Quillbank, implied. Supplier B: no Snowflake account; reader account; compute paid by Quillbank, highlighted; storage by Quillbank. Marketing partner: Snowflake, other region; listing, auto-fulfilled; compute paid by the partner; storage and egress by Quillbank.">
+        <defs>
+          <filter id="a5dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="23" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a5dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a5dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a5dH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a5dL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a5dS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a5dW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a5dN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a5dH" x="40" y="26">QUILLBANK'S SHARING DECISIONS (CONSTRUCTED CONSUMERS)</text>
+
+        <g filter="url(#a5dSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="40" width="800" height="32" rx="8" transform="rotate(-0.2 440 56)" fill="#11567F" stroke="#11567F"/>
+          <rect x="40" y="80" width="800" height="40" rx="6" transform="rotate(0.2 440 100)" fill="#FFFFFF"/>
+          <rect x="40" y="128" width="800" height="40" rx="6" transform="rotate(-0.2 440 148)" fill="#FFFFFF"/>
+          <rect x="562" y="134" width="128" height="28" rx="6" transform="rotate(-1.2 626 148)" fill="#FF9F36"/>
+          <rect x="40" y="176" width="800" height="40" rx="6" transform="rotate(0.2 440 196)" fill="#FFFFFF"/>
+        </g>
+
+        <text class="a5dW" x="52" y="61">Consumer</text>
+        <text class="a5dW" x="200" y="61">Where</text>
+        <text class="a5dW" x="380" y="61">Mechanism</text>
+        <text class="a5dW" x="570" y="61">Compute paid by</text>
+        <text class="a5dW" x="704" y="61">Storage, transfer</text>
+        <text class="a5dL" x="52" y="105">supplier A</text>
+        <text class="a5dS" x="200" y="105">Snowflake, same region</text>
+        <text class="a5dS" x="380" y="105">direct share</text>
+        <text class="a5dS" x="570" y="105">supplier A</text>
+        <text class="a5dS" x="704" y="105">Quillbank (implied)</text>
+        <text class="a5dL" x="52" y="153">supplier B</text>
+        <text class="a5dS" x="200" y="153">no Snowflake account</text>
+        <text class="a5dS" x="380" y="153">reader account</text>
+        <text class="a5dL" x="572" y="153">Quillbank</text>
+        <text class="a5dS" x="704" y="153">Quillbank</text>
+        <text class="a5dL" x="52" y="201">marketing partner</text>
+        <text class="a5dS" x="200" y="201">Snowflake, other region</text>
+        <text class="a5dS" x="380" y="201">listing, auto-fulfilled</text>
+        <text class="a5dS" x="570" y="201">the partner</text>
+        <text class="a5dS" x="704" y="201">Quillbank, + egress</text>
+        <text class="a5dN" x="40" y="244">Constructed consumers; each cell follows the documented rule for its mechanism.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange cell is the one to put in front of finance: a partner's queries on Quillbank's bill</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>List every outbound feed.</strong> Every file, export or extract that leaves your platform for another organisation. For each, write who receives it and how often. A feed nobody can name the owner of is the first finding.</p>
+        <div class="prompt-box good"><span class="label">★ Quillbank's three feeds (constructed)</span>supplier A          weekly sell-through, its own products only
+supplier B          weekly sell-through, its own products only
+marketing partner   monthly customer segments, for a joint campaign</div>
+      </div>
+      <div class="step">
+        <p><strong>Ask two questions per consumer.</strong> Does it have a Snowflake account? Is that account in your region? The two answers choose the mechanism before anyone discusses tools.</p>
+        <div class="prompt-box good"><span class="label">★ The two answers, and what they decide</span>supplier A          Snowflake: yes   same region: yes   -&gt; direct share
+supplier B          Snowflake: no                       -&gt; reader account
+marketing partner   Snowflake: yes   same region: no    -&gt; listing with auto-fulfillment</div>
+      </div>
+      <div class="step">
+        <p><strong>Write who pays, per meter.</strong> Compute, storage and transfer, one line each. This is the column finance will read, so use the documented rule, not a guess.</p>
+        <div class="prompt-box good"><span class="label">★ Who pays, by mechanism</span>direct share     consumer: its compute only
+                 Quillbank: storage (implied), no transfer inside the region
+reader account   Quillbank: "all credits consumed by warehouses in the reader account"
+                 Quillbank: storage
+listing, other region
+                 partner: its compute
+                 Quillbank: refresh compute, remote storage, egress
+                 egress from AWS US East: 20 USD per TB same cloud, 90 USD per TB
+                 other cloud (re-verify before delivery)</div>
+      </div>
+      <div class="step">
+        <p><strong>Decide what each share exposes.</strong> One secure view per consumer, filtered to its rows, and only the columns it needs. The share carries grants on the view, never on the raw tables; session 4's masking still applies underneath.</p>
+        <div class="prompt-box good"><span class="label">★ What goes into SHARED_SUPPLIERS (constructed)</span>a secure view of weekly sell-through, one supplier's rows per share
+no customer columns at all
+made and granted by SUPPLIER_SHARE_ADMIN
+CREATE SHARE granted to that role by ACCOUNTADMIN</div>
+      </div>
+      <div class="step">
+        <p><strong>Flag what needs more than a share.</strong> The marketing partner wants to match customers, not read sell-through. That is a clean room question, an Enterprise provider requirement, and a privacy review before a technical one.</p>
+        <div class="prompt-box good"><span class="label">★ The open item on Quillbank's sheet</span>marketing partner: customer matching
+  -&gt; Data Clean Rooms (GA; providers must be on Enterprise)
+  -&gt; privacy and legal review first
+  -&gt; not available on trial accounts (reported)</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ The feed that is a copy, every night, forever</span>export sell-through to CSV every night
+drop the files in an SFTP folder per supplier
+email the partner when a file is late</div>
+
+    <div class="callout tip">
+      <p><strong>Price the meter before you promise the feed.</strong> A share inside your region costs you almost nothing extra, so it is easy to say yes to. A reader account or a cross-region listing puts recurring lines on your bill. Before agreeing to any external feed, write which of the three mechanisms it needs and which meters it adds, and have finance read the sheet.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 6</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Count your exports.</strong> List every scheduled file that leaves your data platform for another organisation. Each one is a copy you cannot recall.</li>
+      <li><strong>Find your partners' accounts.</strong> For your top three external consumers, find out whether they run Snowflake, and in which cloud and region.</li>
+      <li><strong>Check your reader accounts.</strong> If your account has any, ask for their warehouses' sizes, auto-suspend settings and last month's credits. You are paying for them.</li>
+      <li><strong>Read the share statements.</strong> Builder session 8 writes a secure view and a share by hand; read the <a href="b8-the-credits-and-roles-bench.html">credits and roles bench</a> page to see the SQL behind tonight's sheet.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and leader session 5 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">1 · Quillbank shares SHARED_SUPPLIERS with supplier A. What does the share actually contain?</p>
+      <button class="qopt" type="button">A · A compressed copy of the tables, refreshed nightly</button>
+      <button class="qopt" type="button">B · A CSV export of the secure view</button>
+      <button class="qopt" type="button">C · A replica of the database in supplier A's account</button>
+      <button class="qopt" type="button">D · Grants on Quillbank's objects; no data is copied or transferred</button>
+      <p class="qwhy">"With Secure Data Sharing, no actual data is copied or transferred between accounts." A share is a named object that holds privileges, such as USAGE on the database and SELECT on a secure view; supplier A queries Quillbank's data in place with its own warehouse.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">2 · Supplier B has no Snowflake account, so Quillbank creates a reader account for it. Who pays for the warehouses supplier B uses?</p>
+      <button class="qopt" type="button">A · Supplier B, by credit card</button>
+      <button class="qopt" type="button">B · Quillbank, the provider that created the reader account</button>
+      <button class="qopt" type="button">C · Snowflake, because reader accounts are free</button>
+      <button class="qopt" type="button">D · Nobody: reader accounts have no warehouses</button>
+      <p class="qwhy">"The provider account pays for all credits consumed by warehouses in the reader account." The reader account "is owned and paid for by your provider account", so its warehouses need session 2's settings and a monitor.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">3 · What must be true for Quillbank to send the marketing partner a direct share?</p>
+      <button class="qopt" type="button">A · Both accounts must be on Business Critical</button>
+      <button class="qopt" type="button">B · The partner must create a reader account first</button>
+      <button class="qopt" type="button">C · The partner's account must be in the same region as Quillbank's</button>
+      <button class="qopt" type="button">D · The data must be exported to a stage</button>
+      <p class="qwhy">"A direct share works only with accounts in the same region." For a partner in another region, the documented routes are a listing with auto-fulfillment or replication, and both put compute, storage and egress on the provider's bill.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Shares, no copy, consumer compute, same-region rule</span><span class="note">About Secure Data Sharing, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Reader accounts and who pays for them</span><span class="note">About Secure Data Sharing; Create and manage reader accounts, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Listings, private and public</span><span class="note">About listings, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Auto-fulfillment and its costs</span><span class="note">Auto-fulfillment for listings; Auto-fulfillment costs, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Replication across regions and clouds</span><span class="note">Introduction to replication and failover across multiple accounts, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Data Clean Rooms, collaborations, the Enterprise requirement</span><span class="note">Overview of Snowflake Data Clean Rooms, docs.snowflake.com, read 7 December 2026; re-verify before delivery</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">CREATE SHARE and IMPORTED PRIVILEGES</span><span class="note">Access control privileges, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Egress and storage prices</span><span class="note">Understanding data transfer cost, docs.snowflake.com; Snowflake Service Consumption Table, effective 3 December 2026, snowflake.com, read 7 December 2026; re-verify before delivery</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Provider pays storage; shareable view types; auto-fulfillment cost breakdown</span><span class="note">Implied by the model or read in summary, not verbatim</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Clean rooms on trials, legacy clean room end-of-life dates</span><span class="note">Reported; the end-of-life date was not read on a Snowflake page</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Quillbank Outfitters, its consumers and the three real-world stories</span><span class="note">Constructed: a fictional retailer and composites of common patterns</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Leader session 5 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>A share</b><span>Grants on objects, no data copied. The consumer queries in place with its own warehouse.</span></div>
+      <div class="cheat-item"><b>Who pays</b><span>Consumers pay only their compute; the provider keeps, and pays for, the storage (implied).</span></div>
+      <div class="cheat-item"><b>Same region</b><span>A direct share works only in one region. Across: a listing with auto-fulfillment, or replication.</span></div>
+      <div class="cheat-item"><b>Reader account</b><span>For partners with no account. The provider pays all of its warehouses' credits.</span></div>
+      <div class="cheat-item"><b>Listings</b><span>Private to named consumers or public on the Marketplace. Same provider and consumer model.</span></div>
+      <div class="cheat-item"><b>Leaving the region</b><span>Refresh compute, remote storage, egress 20 or 90 USD per TB from AWS US East. Re-verify.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>Quillbank's data is governed, protected and shared. The last leader session puts AI on top of it: Cortex AI Functions (formerly Cortex AISQL) over product reviews, what they bill, who may call them, and how the roles, policies and budgets of sessions 2 to 5 keep governing the data when a model reads it.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Leader session 5 of 6 · learn-snowflake-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="a4-protecting-the-data-you-keep.html">← Prev: Protecting the data you keep</a> &nbsp;·&nbsp; <a href="a6-ai-on-governed-data.html">Next: AI on governed data →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>

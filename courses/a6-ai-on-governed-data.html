@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Leader session 6 of 6. AI on governed data: Cortex AI Functions as SQL functions under the same roles and policies as any query, Cortex Search, Cortex Analyst over semantic views and Snowflake CoWork (formerly Snowflake Intelligence), what AI costs in tokens, and a platform scorecard for the constructed Quillbank Outfitters.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="AI on governed data - learn snowflake with phoebe">
+<meta property="og:description" content="Leader session 6 of 6. Language models called as SQL functions, inside the account, under the grants and policies you already have, billed by the token. An AI Credit is 2.00 USD on demand globally; re-verify before delivery.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/courses/a6-ai-on-governed-data.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AI on governed data - learn snowflake with phoebe">
+<meta name="twitter:description" content="Leader session 6 of 6. AI functions, search, natural-language SQL and an agent app, governed and costed, on one scorecard.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Leader session 6 · AI on governed data - learn snowflake with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=1">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-snowflake-with-phoebe</a> / Leader session 6 of 6</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Snowflake with Phoebe · Leader track · Session 6 of 6</div>
+    <h1>AI on <span class="accent">governed data</span></h1>
+    <p class="sub">Quillbank Outfitters, a constructed online outdoor-gear retailer, has a small AI team that wants product-review summaries. The question a leader has to answer is not which model is best. It is whether the reviews can be read by a model without leaving the account, without skipping the roles and masking built in sessions 3 and 4, and without a bill nobody can see. Tonight we follow one review from the table to a summary, meet the three ways a question reaches governed data, price it in tokens, and close the leader track with one scorecard for the whole platform.</p>
+    <div class="chip-row">
+      <span class="chip level">🔴 Capstone</span>
+      <span class="chip audience">Data and AI leaders, managers, architects</span>
+      <span class="chip audience">No code, no account</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · AI functions, search and agents, the token bill</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: the AI risk scorecard</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Five sessions built a platform: warehouses that bill by the second, roles that decide who reads what, policies that mask a column, Time Travel that undoes a mistake, and shares that let suppliers read without a copy. Tonight's claim is that AI on Snowflake is not a sixth system bolted on the side. Snowflake's AI functions are called from SQL, so they run where the data already sits, under the controls already in place, and they add one new line to the bill. That is the good news and the risk at once: a model that reads a table reads exactly what the caller's role can read. Quillbank and its reviews are constructed; Snowflake's facts were read at docs.snowflake.com on 7 December 2026, and this is the fastest-moving area of the product, so re-verify before delivery.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A one-page AI risk scorecard for Quillbank, or for your own platform: one row each for cost, access, personal data in prompts and sharing the results, with the control that covers it and the person who owns it. And one sentence for the steering committee: AI functions are billed "based on the number of tokens processed", in AI Credits at 2.00 USD each on demand globally (Snowflake Service Consumption Table, read 7 December 2026; re-verify before delivery), and a resource monitor will not see that spend; a budget will.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers Cortex AI Functions (formerly Cortex AISQL)</span>
+      <h2>A language model you call like any other function</h2>
+      <span class="tag concept">6 min live</span>
+    </div>
+    <p class="lede">Snowflake's page is titled "Snowflake Cortex AI Functions (including LLM functions)", and older material calls the same family Cortex AISQL. The idea is plain: a model becomes a function in a SELECT. <code>AI_SENTIMENT</code> "Extracts sentiment from text." <code>AI_SUMMARIZE_AGG</code> "Aggregates a text column and returns a summary across multiple rows." So Quillbank's AI team does not export reviews anywhere. They write one query over <code>ANALYTICS.SALES.REVIEWS</code>, and the query passes the same checks as every other query before any text reaches a model.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 336" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Inside the constructed Quillbank account. chen, working as DATA_SCIENTIST, sends one SELECT that calls AI_SENTIMENT and AI_SUMMARIZE_AGG over the table ANALYTICS.SALES.REVIEWS. The query first passes a governance boundary, highlighted: role checks for USAGE on the database and schema, SELECT on REVIEWS and the USE AI FUNCTIONS privilege with a database role, then any masking policy on the column. Only then does the text reach the model inside Snowflake, and the result comes back as rows, billed in tokens.">
+        <defs>
+          <filter id="a6aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="61" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a6aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a6aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a6aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a6aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a6aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a6aA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .a6aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a6aH" x="40" y="26">ONE QUERY, ONE BOUNDARY: THE TEXT IS CHECKED BEFORE A MODEL READS IT</text>
+
+        <g filter="url(#a6aSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="24" y="40" width="832" height="256" rx="14" transform="rotate(-0.2 440 168)" fill="#EAF7FD" stroke-dasharray="6 5"/>
+          <rect x="40" y="60" width="170" height="90" rx="10" transform="rotate(-1 125 105)" fill="#DDF3FC"/>
+          <rect x="40" y="170" width="170" height="86" rx="10" transform="rotate(0.8 125 213)" fill="url(#a6aHc)"/>
+          <rect x="54" y="190" width="142" height="46" rx="7" fill="#FFFFFF"/>
+          <path d="M214 105 L246 105" marker-end="url(#a6aAr)"/>
+          <path d="M214 213 L246 213" marker-end="url(#a6aAr)"/>
+          <rect x="250" y="56" width="230" height="204" rx="12" transform="rotate(0.4 365 158)" fill="#FF9F36"/>
+          <rect x="264" y="88" width="202" height="74" rx="8" transform="rotate(-0.6 365 125)" fill="#FFFFFF"/>
+          <rect x="264" y="174" width="202" height="72" rx="8" transform="rotate(0.6 365 210)" fill="#FFFFFF"/>
+          <path d="M484 158 L516 158" marker-end="url(#a6aAr)"/>
+          <rect x="520" y="104" width="150" height="108" rx="10" transform="rotate(-0.8 595 158)" fill="#DDF3FC"/>
+          <path d="M674 158 L706 158" marker-end="url(#a6aAr)"/>
+          <rect x="710" y="104" width="134" height="108" rx="10" transform="rotate(0.9 777 158)" fill="#FFFFFF"/>
+        </g>
+
+        <text class="a6aL" x="54" y="86">chen</text>
+        <text class="a6aS" x="54" y="104">as DATA_SCIENTIST</text>
+        <text class="a6aS" x="54" y="122">sends one SELECT</text>
+        <text class="a6aS" x="54" y="138">with two AI_ calls</text>
+        <text class="a6aL" x="64" y="210">REVIEWS</text>
+        <text class="a6aS" x="64" y="226">ANALYTICS.SALES</text>
+        <text class="a6aA" x="264" y="78">THE GOVERNANCE BOUNDARY</text>
+        <text class="a6aL" x="276" y="108">1 Role checks</text>
+        <text class="a6aS" x="276" y="126">USAGE on database, schema</text>
+        <text class="a6aS" x="276" y="141">SELECT on REVIEWS</text>
+        <text class="a6aS" x="276" y="156">USE AI FUNCTIONS, db role</text>
+        <text class="a6aL" x="276" y="194">2 Masking policy</text>
+        <text class="a6aS" x="276" y="212">rewrites the column</text>
+        <text class="a6aS" x="276" y="228">before the text is read</text>
+        <text class="a6aL" x="534" y="130">The model</text>
+        <text class="a6aS" x="534" y="150">AI_SENTIMENT</text>
+        <text class="a6aS" x="534" y="166">AI_SUMMARIZE_AGG</text>
+        <text class="a6aS" x="534" y="186">inside Snowflake</text>
+        <text class="a6aL" x="722" y="130">Rows back</text>
+        <text class="a6aS" x="722" y="150">sentiment per row</text>
+        <text class="a6aS" x="722" y="166">one summary</text>
+        <text class="a6aS" x="722" y="186">billed in tokens</text>
+        <text class="a6aS" x="40" y="284">account quillbank (constructed): the reviews are read where they are governed</text>
+        <text class="a6aN" x="40" y="322">Our reading: an AI function is a SQL function, so the grants and policies of any SELECT apply first.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange box is the part a leader owns: who may call, and what the text looks like when they do</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>Language models as SQL functions<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The AI Functions page lists a family that reads like a toolbox. A leader needs one line each for the ones Quillbank would use:</p>
+        <table class="clean">
+          <tr><th>Function</th><th>Snowflake's one-liner</th></tr>
+          <tr><td>AI_COMPLETE</td><td>"Generates a completion for a given text string or image using a selected LLM."</td></tr>
+          <tr><td>AI_CLASSIFY</td><td>"Classifies text or images into user-defined categories."</td></tr>
+          <tr><td>AI_FILTER</td><td>"Returns True or False for a given text or image input."</td></tr>
+          <tr><td>AI_AGG</td><td>"Aggregates a text column and returns insights across multiple rows based on a user-defined prompt."</td></tr>
+          <tr><td>AI_SUMMARIZE_AGG</td><td>"Aggregates a text column and returns a summary across multiple rows."</td></tr>
+          <tr><td>AI_SENTIMENT</td><td>"Extracts sentiment from text."</td></tr>
+          <tr><td>AI_EXTRACT</td><td>"Extracts information from an input string or file, for example, text, images, and documents."</td></tr>
+          <tr><td>AI_TRANSLATE</td><td>"Translates text between supported languages."</td></tr>
+        </table>
+        <p>The same page also lists AI_EMBED, AI_SIMILARITY, AI_PARSE_DOCUMENT, AI_REDACT and others. The older surface is on its way out. The page for <code>SNOWFLAKE.CORTEX.COMPLETE</code> says "This legacy function will be deprecated by the end of 2026." and "For new use cases, start with AI_COMPLETE, which is the canonical surface going forward." Snowflake publishes a migration page that maps each legacy function to its AI_ successor, for example COMPLETE to AI_COMPLETE and SENTIMENT to AI_SENTIMENT. If your team's notebooks still call <code>SNOWFLAKE.CORTEX.</code> anything, that is a ticket for this quarter, not next year.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Who may call them<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Calling an AI function is a privilege, separate from reading the table. The AI Functions page: "your role needs the USE AI FUNCTIONS account-level privilege and one of the CORTEX_USER or AI_FUNCTIONS_USER database roles." The defaults matter more than the rule. Privileges and model access: "By default, the CORTEX_USER role is granted to the PUBLIC role." and "By default, the USE AI FUNCTIONS privilege is granted to the PUBLIC role." But "AI_FUNCTIONS_USER role is not granted to the PUBLIC role by default." Read together, in a fresh account every user can call AI functions on any text their role can already read. If that is not your policy, the decision is to revoke from PUBLIC and grant to the roles whose job needs it, which is session 3's pattern applied to a new privilege.</p>
+        <p>Two more switches sit with ACCOUNTADMIN. Cross-region inference, which lets a request be served in another region when the model is not available locally: "The CORTEX_ENABLED_CROSS_REGION parameter can only be set at the account level, not at the user or session levels." That is a data residency decision, so it belongs on the scorecard. And on trials, "AI features are disabled by default on self-service trial accounts until you add a credit card", which is why builder session 8 shows its AI call either way.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The summary that quoted a customer's email.</strong> Quillbank masks <code>EMAIL</code> in <code>CUSTOMERS</code>, so the AI team assumes the review summaries are clean. Then one weekly summary quotes a complaint word for word, and the complaint includes the customer's email address, typed into the review text. The masking policy did its job on the column it was attached to; nobody had asked what free text contains. The fix is a decision, not a setting: which text columns may feed a model, and whether to redact before summarising. The story is constructed.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers Cortex Search, Cortex Analyst and Snowflake CoWork (formerly Snowflake Intelligence)</span>
+      <h2>Three ways a question reaches governed data</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">AI functions serve the people who write SQL. Most of Quillbank does not. Snowflake offers three routes for a question asked in words. Cortex Search finds the right passages in text. Cortex Analyst turns a question into SQL over a model of the business that someone has written down. And Snowflake CoWork (formerly Snowflake Intelligence) is an agent application on top, where people ask in conversation. In every route the question still runs as somebody's role, so the access model from session 3 is still the answer to "who can see this?".</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 324" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three lanes from a question to Quillbank's governed data. Search: a question about reviews goes to Cortex Search, a hybrid vector and keyword search, over the review text, and returns matching passages. Analyst: a question like weekly sell-through by supplier goes to Cortex Analyst, which uses a semantic view, highlighted, that defines the business concepts and metrics over ANALYTICS.SALES, and returns SQL and an answer. CoWork: an agent application with a conversational interface sits on top and can use the other two. All three run as the asking user's role.">
+        <defs>
+          <filter id="a6bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="67" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a6bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a6bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a6bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a6bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a6bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a6bW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a6bA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .a6bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a6bH" x="40" y="26">A QUESTION IN WORDS, THREE ROUTES, ONE ROLE MODEL</text>
+
+        <g filter="url(#a6bSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="44" width="170" height="62" rx="10" transform="rotate(-0.8 125 75)" fill="#FFFFFF"/>
+          <path d="M214 75 L246 75" marker-end="url(#a6bAr)"/>
+          <rect x="250" y="44" width="200" height="62" rx="10" transform="rotate(0.6 350 75)" fill="#DDF3FC"/>
+          <path d="M454 75 L486 75" marker-end="url(#a6bAr)"/>
+          <rect x="490" y="44" width="180" height="62" rx="10" transform="rotate(-0.6 580 75)" fill="url(#a6bHc)"/>
+          <rect x="502" y="56" width="156" height="38" rx="7" fill="#FFFFFF"/>
+          <path d="M674 75 L706 75" marker-end="url(#a6bAr)"/>
+          <rect x="710" y="44" width="134" height="62" rx="10" transform="rotate(0.8 777 75)" fill="#FFFFFF"/>
+          <rect x="40" y="128" width="170" height="62" rx="10" transform="rotate(0.7 125 159)" fill="#FFFFFF"/>
+          <path d="M214 159 L246 159" marker-end="url(#a6bAr)"/>
+          <rect x="250" y="128" width="200" height="62" rx="10" transform="rotate(-0.5 350 159)" fill="#DDF3FC"/>
+          <path d="M454 159 L486 159" marker-end="url(#a6bAr)"/>
+          <rect x="490" y="128" width="180" height="62" rx="10" transform="rotate(0.6 580 159)" fill="#FF9F36"/>
+          <path d="M674 159 L706 159" marker-end="url(#a6bAr)"/>
+          <rect x="710" y="128" width="134" height="62" rx="10" transform="rotate(-0.8 777 159)" fill="#FFFFFF"/>
+          <rect x="40" y="218" width="170" height="62" rx="10" transform="rotate(-0.6 125 249)" fill="#FFFFFF"/>
+          <path d="M214 249 L246 249" marker-end="url(#a6bAr)"/>
+          <rect x="250" y="218" width="200" height="62" rx="10" transform="rotate(0.5 350 249)" fill="#11567F" stroke="#11567F"/>
+          <path d="M350 214 L350 196" marker-end="url(#a6bAr)"/>
+          <path d="M454 249 L486 249" marker-end="url(#a6bAr)"/>
+          <rect x="490" y="218" width="354" height="62" rx="10" transform="rotate(-0.3 667 249)" fill="#EAF7FD"/>
+        </g>
+
+        <text class="a6bL" x="54" y="70">"Which reviews</text>
+        <text class="a6bL" x="54" y="88">mention zips?"</text>
+        <text class="a6bL" x="264" y="70">Cortex Search</text>
+        <text class="a6bS" x="264" y="88">hybrid: vector and keyword</text>
+        <text class="a6bL" x="512" y="72">REVIEWS text</text>
+        <text class="a6bS" x="512" y="86">the data, as indexed</text>
+        <text class="a6bL" x="722" y="70">Passages</text>
+        <text class="a6bS" x="722" y="88">ranked matches</text>
+        <text class="a6bL" x="54" y="154">"Sell-through by</text>
+        <text class="a6bL" x="54" y="172">supplier, last week?"</text>
+        <text class="a6bL" x="264" y="154">Cortex Analyst</text>
+        <text class="a6bS" x="264" y="172">words to SQL, no SQL typed</text>
+        <text class="a6bL" x="502" y="154">Semantic view</text>
+        <text class="a6bA" x="502" y="172">concepts, metrics, joins</text>
+        <text class="a6bL" x="722" y="154">SQL + answer</text>
+        <text class="a6bS" x="722" y="172">on SALES tables</text>
+        <text class="a6bL" x="54" y="244">A conversation</text>
+        <text class="a6bS" x="54" y="262">any employee, any device</text>
+        <text class="a6bW" x="264" y="244">Snowflake CoWork</text>
+        <text class="a6bW" x="264" y="262">agent app on top</text>
+        <text class="a6bL" x="504" y="244">Uses Search and Analyst as its tools</text>
+        <text class="a6bS" x="504" y="262">each call still runs as the asking user's role</text>
+        <text class="a6bN" x="40" y="310">Whoever asks, the answer is limited to what their role can read: the access model is still the gate.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange box is the asset that makes natural-language answers trustworthy, and somebody has to own it</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Search, Analyst, CoWork<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p><strong>Cortex Search.</strong> "Cortex Search enables low-latency, high-quality "fuzzy" search over your Snowflake data", in the words of its overview page, as "a hybrid (vector and keyword) search engine on your text data in minutes". For Quillbank: find every review that mentions broken zips, without anyone writing a LIKE clause.</p>
+        <p><strong>Cortex Analyst.</strong> "With Cortex Analyst, business users can ask questions in natural language and receive direct answers without writing SQL." The answer is only as good as the model of the business it reads, and Snowflake's recommended form of that model is a semantic view: "Semantic Views are schema-level objects that define business concepts, metrics, and relationships." That sentence is the leader's job description for AI on structured data. Someone must decide what "sell-through" means, which table holds it and how suppliers join to orders, and write it down once. Without that, two people asking the same question get two SQL statements.</p>
+        <p><strong>Snowflake CoWork.</strong> The docs page at the product's old address now reads "Snowflake CoWork is a ready-to-use agentic application with an intuitive, conversational interface". The rename was announced at Snowflake Summit in June 2026, as reported in the press; the docs page itself gives no date, and its iOS app is listed as generally available with Android in public preview. Product names here have changed twice in a year, so re-verify the changelog before you put any of them in a slide.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Where RAG design lives<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>These pages treat Cortex as a platform feature: where it runs, who may call it and what it costs. How to design retrieval-augmented generation, how to chunk documents, evaluate answers and choose between serving models is a subject of its own, taught at <a href="https://phoebefu6.github.io/learn-rag-with-phoebe/">Learn RAG with Phoebe ↗</a>; model serving and GPU infrastructure at <a href="https://phoebefu6.github.io/learn-ai-infra-with-phoebe/">Learn AI Infra with Phoebe ↗</a>; and working with a model as a colleague at <a href="https://phoebefu6.github.io/learn-claude-with-phoebe/">Learn Claude with Phoebe ↗</a>. The useful question to carry from those pages into this one: whatever the design, does the retrieval step run as the asking user's role, or as a service account that can read everything?</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The two definitions of sell-through.</strong> A merchandising lead and a finance analyst ask a natural-language tool the same question about last week's sell-through and get two different numbers, each with plausible SQL behind it. Neither tool was wrong; the business had never written down which definition it used. The fix was a semantic view with one named metric and an owner. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers what AI costs and the platform scorecard</span>
+      <h2>A new line on the bill, and the whole platform on one page</h2>
+      <span class="tag concept">4 min live</span>
+    </div>
+    <p class="lede">Session 2 taught that warehouses bill by the second while they run. AI functions bill differently: Snowflake's cost page says they "incur compute cost based on the number of tokens processed." Tokens are pieces of text going in and out of a model, so the cost follows how much text you send and how much you ask back, not how long a warehouse is up. Put that next to the four earlier sessions and Quillbank's platform fits on one scorecard, with one row that behaves unlike the others.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 306" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Quillbank's platform scorecard, five rows. Cost: auto-suspend from 600 to 60 seconds takes a constructed day from 16.972 to 13.073 credits, owned by leader session 2. Access: granting ACCOUNTADMIN to one analyst takes her from 7 privileges to 45, session 3. Protection: Time Travel 1 day by default, up to 90 days on Enterprise, session 4. Sharing: a direct share works only with accounts in the same region, session 5. AI, highlighted: billed by tokens in AI Credits at 2.00 US dollars on demand, watched by a budget not a resource monitor, session 6.">
+        <defs>
+          <filter id="a6cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="71" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a6cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a6cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a6cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a6cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a6cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a6cW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a6cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a6cH" x="40" y="26">QUILLBANK'S PLATFORM SCORECARD (CONSTRUCTED COMPANY, NUMBERS FROM EACH SESSION)</text>
+
+        <g filter="url(#a6cSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="40" width="800" height="32" rx="8" transform="rotate(-0.2 440 56)" fill="#11567F" stroke="#11567F"/>
+          <rect x="40" y="80" width="800" height="36" rx="6" transform="rotate(0.2 440 98)" fill="#FFFFFF"/>
+          <rect x="40" y="124" width="800" height="36" rx="6" transform="rotate(-0.2 440 142)" fill="#FFFFFF"/>
+          <rect x="40" y="168" width="800" height="36" rx="6" transform="rotate(0.2 440 186)" fill="#FFFFFF"/>
+          <rect x="40" y="212" width="800" height="36" rx="6" transform="rotate(-0.2 440 230)" fill="#FFFFFF"/>
+          <rect x="40" y="256" width="800" height="36" rx="6" transform="rotate(0.3 440 274)" fill="#FF9F36"/>
+        </g>
+
+        <text class="a6cW" x="52" y="61">Area</text>
+        <text class="a6cW" x="160" y="61">Control</text>
+        <text class="a6cW" x="420" y="61">One number from the session</text>
+        <text class="a6cW" x="736" y="61">Owner</text>
+        <text class="a6cL" x="52" y="103">Cost</text>
+        <text class="a6cS" x="160" y="103">auto-suspend 60 s, own warehouses</text>
+        <text class="a6cS" x="420" y="103">16.972 to 13.073 credits a constructed day</text>
+        <text class="a6cS" x="736" y="103">session 2</text>
+        <text class="a6cL" x="52" y="147">Access</text>
+        <text class="a6cS" x="160" y="147">roles rolled up to SYSADMIN</text>
+        <text class="a6cS" x="420" y="147">ACCOUNTADMIN to ava: 7 privileges to 45</text>
+        <text class="a6cS" x="736" y="147">session 3</text>
+        <text class="a6cL" x="52" y="191">Protection</text>
+        <text class="a6cS" x="160" y="191">masking, Time Travel</text>
+        <text class="a6cS" x="420" y="191">Time Travel 1 day default, up to 90</text>
+        <text class="a6cS" x="736" y="191">session 4</text>
+        <text class="a6cL" x="52" y="235">Sharing</text>
+        <text class="a6cS" x="160" y="235">secure share, no copy</text>
+        <text class="a6cS" x="420" y="235">direct share: same region only</text>
+        <text class="a6cS" x="736" y="235">session 5</text>
+        <text class="a6cL" x="52" y="279">AI</text>
+        <text class="a6cL" x="160" y="279">a budget, not a monitor</text>
+        <text class="a6cL" x="420" y="279">tokens, AI Credit 2.00 USD</text>
+        <text class="a6cL" x="736" y="279">session 6</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange row is the only one billed by text rather than by time or bytes</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Tokens, not warehouses<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The cost page sends you to the Snowflake Service Consumption Table "for each function's cost in credits per million tokens", and those are AI Credits, a separate unit from the platform credits a warehouse burns. The table effective 3 December 2026 prices an AI Credit on demand at 2.00 USD globally and 2.20 USD regionally; re-verify before delivery. For text generation, "both input and output tokens are billable"; for embeddings, "only input tokens are counted." These pages did not read the per-function rates, so they quote none. A summary of ten thousand reviews costs whatever ten thousand reviews' worth of tokens costs in your contract, and the honest estimate starts by counting tokens on a sample, not by guessing.</p>
+        <p>Then the trap from builder session 1, in its sharpest form. "Resource monitors work for warehouses only. You can't use a resource monitor to track spending associated with serverless features and AI services." The same page says "To monitor credit usage by these features, use a budget instead", and the budgets page lists AI_SERVICES and AI_INFERENCE among the services a budget covers. A budget is "used for alerting and notification purposes only": it tells you, it does not stop anything. So the AI row of the scorecard needs a budget and a named person who reads its alerts.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>The scorecard, filled<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Each number on the scorecard comes from an earlier session, and each one is a lever a leader can pull or a risk a leader can name.</p>
+        <ul>
+          <li><strong>Cost.</strong> On the constructed Quillbank day of 2,130 queries, one X-Small warehouse costs 16.972 credits with the SQL default auto-suspend of 600 seconds and 13.073 with 60 seconds (computed by the course's credits engine; the bench in builder session 8).</li>
+          <li><strong>Access.</strong> Granting ACCOUNTADMIN to ava, an analyst who needed one table, takes her from 7 privileges on objects to 45 (computed by the course's roles engine on constructed cases).</li>
+          <li><strong>Protection.</strong> Time Travel defaults to 1 day; on Enterprise and higher a permanent object can keep "any value from 0 up to 90 days".</li>
+          <li><strong>Sharing.</strong> "A direct share works only with accounts in the same region." A supplier in another region needs a listing with auto-fulfillment or replication, and those carry provider costs.</li>
+          <li><strong>AI.</strong> Billed by tokens in AI Credits; callable by PUBLIC by default; watched by a budget, not a resource monitor.</li>
+        </ul>
+        <p>The pattern across the five rows: every risk has a control Snowflake already ships, and every control needs an owner who is not "the platform". The build-along turns the AI row into four rows of its own.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The pilot that passed the monitor test.</strong> A team runs a month-long AI pilot and reports to finance that the resource monitor never fired, so spend is under control. The invoice shows a new AI line the monitor was never able to see. Nothing was hidden; the wrong instrument was read. A budget on AI services, with an owner, would have shown the curve in week one. The story is constructed; the two limits are quoted from Snowflake's resource monitor page above.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Quillbank's AI-on-governed-data scorecard</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">Paper again, as in session 1. Four rows, one per risk the AI team brings with it: what it costs, who can call it, what personal data reaches a prompt, and where the results go. For each row you write the control Snowflake already gives you and the person who owns it. Quillbank's rows are the worked example; they are constructed. If your scorecard has a row whose owner is "the platform team", you have found the row to fix first.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 262" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A hand-drawn worksheet with three columns: risk, control, owner. Four rows for the constructed Quillbank. Cost: a monthly budget on AI services with alerts, owned by the platform lead. Access: revoke the AI privilege from PUBLIC and grant it to DATA_SCIENTIST, owned by SECURITYADMIN. Personal data in prompts, highlighted: masking on EMAIL and a rule on which text columns may feed a model, owned by the data owner of REVIEWS. Sharing results: summaries go to suppliers through a secure share, owned by SUPPLIER_SHARE_ADMIN.">
+        <defs>
+          <filter id="a6dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="73" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a6dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a6dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a6dH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a6dL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a6dS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a6dW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a6dN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a6dH" x="40" y="26">QUILLBANK'S AI RISK SCORECARD (CONSTRUCTED ROWS)</text>
+
+        <g filter="url(#a6dSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="40" width="800" height="32" rx="8" transform="rotate(-0.2 440 56)" fill="#11567F" stroke="#11567F"/>
+          <rect x="40" y="80" width="800" height="36" rx="6" transform="rotate(0.2 440 98)" fill="#FFFFFF"/>
+          <rect x="40" y="124" width="800" height="36" rx="6" transform="rotate(-0.2 440 142)" fill="#FFFFFF"/>
+          <rect x="40" y="168" width="800" height="36" rx="6" transform="rotate(0.2 440 186)" fill="#FF9F36"/>
+          <rect x="40" y="212" width="800" height="36" rx="6" transform="rotate(-0.2 440 230)" fill="#FFFFFF"/>
+        </g>
+
+        <text class="a6dW" x="52" y="61">Risk</text>
+        <text class="a6dW" x="250" y="61">Control Snowflake already gives you</text>
+        <text class="a6dW" x="660" y="61">Owner</text>
+        <text class="a6dL" x="52" y="103">Cost</text>
+        <text class="a6dS" x="250" y="103">monthly budget on AI services, alert at a threshold</text>
+        <text class="a6dS" x="660" y="103">platform lead</text>
+        <text class="a6dL" x="52" y="147">Access</text>
+        <text class="a6dS" x="250" y="147">revoke from PUBLIC, grant to DATA_SCIENTIST</text>
+        <text class="a6dS" x="660" y="147">SECURITYADMIN holder</text>
+        <text class="a6dL" x="52" y="191">Personal data in prompts</text>
+        <text class="a6dL" x="250" y="191">masking on EMAIL; which text may feed a model</text>
+        <text class="a6dL" x="660" y="191">owner of REVIEWS</text>
+        <text class="a6dL" x="52" y="235">Sharing results</text>
+        <text class="a6dS" x="250" y="235">summaries to suppliers through a secure share</text>
+        <text class="a6dS" x="660" y="235">SUPPLIER_SHARE_ADMIN</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange row is the one masking alone cannot close, because it lives in free text</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Write the four risks.</strong> One row each. Keep the words plain enough for a finance director and a privacy officer to read the same sheet.</p>
+        <div class="prompt-box good"><span class="label">★ Quillbank's four rows</span>Cost                      AI spend nobody sees until the invoice
+Access                    anyone with PUBLIC can call an AI function
+Personal data in prompts  free text in REVIEWS can carry an email or a phone number
+Sharing results           summaries leave the team, then the company</div>
+      </div>
+      <div class="step">
+        <p><strong>Name the control for cost.</strong> Use the instrument that can see the spend. A resource monitor cannot; a budget can, and it alerts rather than stops.</p>
+        <div class="prompt-box good"><span class="label">★ The cost row, filled</span>Control:  an account budget covering AI services, alert at 80% of the monthly limit
+Watch:    AI Credits, billed per million tokens; 2.00 USD each on demand, global
+          (Service Consumption Table, read 7 December 2026; re-verify before delivery)
+Owner:    the platform lead reads the alert within a working day</div>
+      </div>
+      <div class="step">
+        <p><strong>Name the control for access.</strong> The default grants AI functions to PUBLIC. Decide whether that is your policy, in a sentence, then write the change.</p>
+        <div class="prompt-box good"><span class="label">★ The access row, filled</span>Today:    USE AI FUNCTIONS and CORTEX_USER reach every user through PUBLIC
+Decision: only DATA_SCIENTIST calls AI functions for now (chen's team)
+Change:   revoke from PUBLIC, grant to DATA_SCIENTIST; SECURITYADMIN makes it
+Also:     cross-region inference stays off until legal signs the residency note</div>
+      </div>
+      <div class="step">
+        <p><strong>Name the control for personal data in prompts.</strong> This is the orange row. Masking covers the columns you attached it to; it does not read free text. Decide which text columns may feed a model at all, and who answers for that list.</p>
+        <div class="prompt-box good"><span class="label">★ The personal-data row, filled</span>Covered:  EMAIL in RAW.ORDERS.CUSTOMERS is masked (session 4)
+Gap:      the review text in REVIEWS is free; customers type what they like
+Rule:     only the review text and the product may feed a model; never CUSTOMERS
+Owner:    the owner of REVIEWS signs the list; redaction is tested before the
+          summaries go anywhere (AI_REDACT is listed; read its page first)</div>
+      </div>
+      <div class="step">
+        <p><strong>Name the control for sharing the results.</strong> A summary is new data. It follows session 5's rules: shared, not copied, and only to the region and the consumers you meant.</p>
+        <div class="prompt-box good"><span class="label">★ The sharing row, filled</span>Control:  summaries land in a table under SHARED_SUPPLIERS, shared through a
+          secure share; suppliers query it on their own warehouses
+Limit:    direct shares reach the same region only; elsewhere is a listing decision
+Owner:    SUPPLIER_SHARE_ADMIN; builder session 8 builds exactly this</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ The shortcut that skips every row</span>export REVIEWS to a CSV on a laptop
+post the rows to an external model API with a personal key
+paste the summary into the supplier newsletter</div>
+
+    <div class="callout tip">
+      <p><strong>Ask "as which role?" before "with which model?".</strong> Every AI request on Snowflake runs as somebody's role, so the first review question is whose role it is and what that role can read. The model choice is easier to change later than a habit of running AI as a role that can read everything.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before the builder track</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Find who can call AI functions today.</strong> Ask your administrator whether USE AI FUNCTIONS and CORTEX_USER are still granted to PUBLIC in your account, and write the answer on your scorecard.</li>
+      <li><strong>Search your code for the legacy names.</strong> Ask your team to search notebooks and pipelines for <code>SNOWFLAKE.CORTEX.</code> calls. Each one is a migration to AI_ functions before the end of 2026.</li>
+      <li><strong>Find the budget.</strong> Ask whether an account budget exists, whether it covers AI services, and who receives its alerts. If nobody does, that is the cost row's owner gap.</li>
+      <li><strong>List your free-text columns.</strong> Name every column that holds what a customer or employee typed. Those are the columns a masking policy will not protect inside a prompt.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and leader session 6 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">1 · Quillbank's notebooks still call <code>SNOWFLAKE.CORTEX.COMPLETE</code>. What should new work use instead?</p>
+      <button class="qopt" type="button">A · A model hosted outside Snowflake, called over the internet</button>
+      <button class="qopt" type="button">B · Nothing; the legacy function has no end date</button>
+      <button class="qopt" type="button">C · AI_COMPLETE, part of Cortex AI Functions</button>
+      <button class="qopt" type="button">D · Cortex Search</button>
+      <p class="qwhy">The legacy page says "This legacy function will be deprecated by the end of 2026." and "For new use cases, start with AI_COMPLETE, which is the canonical surface going forward." Cortex Search finds passages; it does not generate text.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">2 · What decides whether a role may call an AI function at all?</p>
+      <button class="qopt" type="button">A · The USE AI FUNCTIONS privilege plus the CORTEX_USER or AI_FUNCTIONS_USER database role</button>
+      <button class="qopt" type="button">B · The warehouse size</button>
+      <button class="qopt" type="button">C · The edition alone; Enterprise turns AI on for everyone</button>
+      <button class="qopt" type="button">D · Owning the table the text comes from</button>
+      <p class="qwhy">The AI Functions page: "your role needs the USE AI FUNCTIONS account-level privilege and one of the CORTEX_USER or AI_FUNCTIONS_USER database roles." By default CORTEX_USER and USE AI FUNCTIONS are granted to PUBLIC, which is why the access row needs a decision.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">3 · Finance wants to be alerted when AI spend climbs. Which instrument can see it?</p>
+      <button class="qopt" type="button">A · A resource monitor on the data science warehouse</button>
+      <button class="qopt" type="button">B · An account-level resource monitor</button>
+      <button class="qopt" type="button">C · The query profile</button>
+      <button class="qopt" type="button">D · A budget that covers AI services</button>
+      <p class="qwhy">"Resource monitors work for warehouses only. You can't use a resource monitor to track spending associated with serverless features and AI services." Snowflake points to budgets for those, and a budget alerts; it does not stop anything.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The AI_ function family and its one-liners</span><span class="note">Snowflake Cortex AI Functions (including LLM functions), docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Legacy SNOWFLAKE.CORTEX functions and the migration</span><span class="note">COMPLETE (SNOWFLAKE.CORTEX); Migrate legacy SNOWFLAKE.CORTEX functions to AI Functions, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">USE AI FUNCTIONS, CORTEX_USER, AI_FUNCTIONS_USER, cross-region inference</span><span class="note">Privileges and model access; Cross-region inference, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Token billing, AI Credits, budgets and resource monitors</span><span class="note">Cost considerations for AI Functions; Working with resource monitors; Monitor credit usage with budgets, docs.snowflake.com; Snowflake Service Consumption Table, effective 3 December 2026, read 7 December 2026; re-verify before delivery</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Cortex Search, Cortex Analyst and semantic views</span><span class="note">Cortex Search; Cortex Analyst, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Snowflake CoWork, AI on trial accounts</span><span class="note">Snowflake CoWork (formerly Snowflake Intelligence); Trial accounts, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">The CoWork rename in June 2026</span><span class="note">Reported in press coverage of Snowflake Summit; the docs page states no date; re-verify the changelog before delivery</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">The scorecard numbers, Quillbank and the real-world stories</span><span class="note">Credits and privilege counts computed by the course's engines on constructed inputs; Quillbank and the stories are constructed</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Leader session 6 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>AI functions</b><span>AI_COMPLETE, AI_SENTIMENT, AI_SUMMARIZE_AGG and kin, called in SQL, inside the account.</span></div>
+      <div class="cheat-item"><b>Legacy</b><span>SNOWFLAKE.CORTEX.COMPLETE "will be deprecated by the end of 2026". Start with AI_COMPLETE.</span></div>
+      <div class="cheat-item"><b>Who may call</b><span>USE AI FUNCTIONS plus CORTEX_USER or AI_FUNCTIONS_USER. The first two reach PUBLIC by default.</span></div>
+      <div class="cheat-item"><b>Three routes</b><span>Cortex Search over text, Cortex Analyst over a semantic view, Snowflake CoWork on top.</span></div>
+      <div class="cheat-item"><b>The bill</b><span>Tokens in AI Credits, 2.00 USD global on demand. Re-verify before delivery.</span></div>
+      <div class="cheat-item"><b>The watch</b><span>A budget sees AI spend; a resource monitor does not. Budgets alert, they do not stop.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>The leader track ends here. To do it by hand, start the builder track in a 30-day trial, or jump to builder session 8, whose capstone runs an AI function over Quillbank's reviews and shares the summary with suppliers without copying a row.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Leader session 6 of 6 · learn-snowflake-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="a5-sharing-without-copying.html">← Prev: Sharing without copying</a> &nbsp;·&nbsp; <a href="../index.html">Course home</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>

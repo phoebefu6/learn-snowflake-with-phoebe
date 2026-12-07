@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Builder session 5 of 8. Put a stream on Quillbank's orders table, move its change set with a task that starts suspended, keep a summary fresh with a dynamic table, and see what a one-minute schedule costs on the course's credits engine.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Streams, tasks and dynamic tables - learn snowflake with phoebe">
+<meta property="og:description" content="Builder session 5 of 8. A stream as a bookmark, a task you must resume, a dynamic table with a target lag, and why freshness is a price.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/courses/b5-streams-tasks-and-dynamic-tables.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Streams, tasks and dynamic tables - learn snowflake with phoebe">
+<meta name="twitter:description" content="Builder session 5 of 8. Streams, tasks, dynamic tables, and what a one-minute refresh really costs.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Builder session 5 · Streams, tasks and dynamic tables - learn snowflake with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=1">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-snowflake-with-phoebe</a> / Builder session 5 of 8</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Snowflake with Phoebe · Builder track · Session 5 of 8</div>
+    <h1>Streams, tasks and <span class="accent">dynamic tables</span></h1>
+    <p class="sub">Quillbank's orders keep arriving, and the analysts want the sales table to keep up without anyone pressing run. Tonight you put a stream on the raw orders table, move its changes with a task that starts suspended, keep a channel summary fresh with a dynamic table, and then price the schedule: a refresh every minute costs about fifty times a refresh every hour, and most of that is a warehouse waiting.</p>
+    <div class="chip-row">
+      <span class="chip level">🟠 Applied</span>
+      <span class="chip audience">Data engineers, analysts, platform builders</span>
+      <span class="chip audience">Trial account, a browser, Python 3.11</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Streams, tasks, dynamic tables</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: a pipeline that runs itself</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Until now every statement ran because you ran it. Tonight three Snowflake objects take over: a stream that remembers which rows changed, a task that runs SQL on a schedule, and a dynamic table that keeps a query's result fresh by itself. Every statement that needs Snowflake is shown in a box labelled "shown, run it in your trial worksheet" with the shape of the reply beside it, because these pages were written without logging in. The cost numbers really ran on the course's credits engine. Quillbank Outfitters and its rows are constructed. Snowflake's facts were read at docs.snowflake.com on 7 December 2026.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="sf-budget">
+      <span class="sf-budget-k">Credit budget for this session · computed by the course's credits engine</span>
+      <span class="sf-budget-n">about 0.344 credits</span>
+      <p>A task every minute for 20 minutes and a dynamic table refreshing at a 1-minute lag, then both suspended, on a trial-sized X-Small TRANSFORM_WH with auto-suspend at 60 seconds, at first-generation (Gen1) rates: about 1.03 USD at the Enterprise on-demand price of 3.00 USD per credit in AWS US East. A second-generation (Gen2) X-Small bills 1.35 times as much on AWS: about 0.464 credits. The workload is constructed; your own timing will differ. Re-verify prices before delivery.</p>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A stream on RAW.ORDERS.ORDERS whose change set you have read row by row, a task that moved new orders into ANALYTICS.SALES.ORDERS once a minute and is now suspended, a dynamic table that kept a channel summary fresh and is now suspended too, and a number to bring to the next "can we make it real time?" meeting: 23.992 credits a day for a 1-minute refresh against 0.453 for an hourly one, on a constructed refresh.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers streams</span>
+      <h2>A stream remembers where you stopped reading</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">The Introduction to streams page opens with one line: "A stream object records data manipulation language (DML) changes made to tables." It does that by keeping a position in the table's history, which the page calls an offset. Everything committed after the offset is the stream's change set. When you use the stream in a DML statement, say an INSERT that reads from it, and that statement commits, the offset moves to the end and the change set starts empty again.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The history of RAW.ORDERS.ORDERS as five transactions. Before: t1 and t2 inserted five rows each and sit before the stream's offset, which is highlighted. After the offset, t3 inserts 3 new orders, t4 updates a row and is seen as two rows, t5 inserts 2 new orders: these three are the change set the stream returns. An INSERT INTO ANALYTICS.SALES.ORDERS that selects from ORDERS_STREAM consumes it. After: all five transactions are consumed, the offset has moved past t5, and the stream is empty.">
+        <defs>
+          <filter id="b5aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="53" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b5aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b5aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b5aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b5aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b5aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b5aM { font: 600 12px ui-monospace, Menlo, monospace; fill: #10222E; }
+          .b5aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b5aB { font: 800 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #8A4500; }
+        </style>
+
+        <text class="b5aH" x="40" y="26">A STREAM IS A BOOKMARK IN THE TABLE'S HISTORY, NOT A COPY</text>
+
+        <g filter="url(#b5aSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="180" y="56" width="104" height="48" rx="8" transform="rotate(-0.6 232 80)" fill="url(#b5aHc)"/>
+          <rect x="294" y="56" width="104" height="48" rx="8" transform="rotate(0.5 346 80)" fill="url(#b5aHc)"/>
+          <rect x="408" y="50" width="22" height="60" rx="5" fill="#FF9F36"/>
+          <rect x="440" y="56" width="124" height="48" rx="8" transform="rotate(-0.5 502 80)" fill="#DDF3FC"/>
+          <rect x="574" y="56" width="124" height="48" rx="8" transform="rotate(0.6 636 80)" fill="#DDF3FC"/>
+          <rect x="708" y="56" width="124" height="48" rx="8" transform="rotate(-0.4 770 80)" fill="#DDF3FC"/>
+          <path d="M440 116 L440 122 L832 122 L832 116"/>
+          <rect x="180" y="156" width="652" height="36" rx="8" transform="rotate(0.2 506 174)" fill="#FFFFFF"/>
+          <path d="M506 194 L506 210" marker-end="url(#b5aAr)"/>
+          <rect x="180" y="214" width="104" height="48" rx="8" transform="rotate(0.5 232 238)" fill="url(#b5aHc)"/>
+          <rect x="294" y="214" width="104" height="48" rx="8" transform="rotate(-0.4 346 238)" fill="url(#b5aHc)"/>
+          <rect x="440" y="214" width="124" height="48" rx="8" transform="rotate(0.4 502 238)" fill="url(#b5aHc)"/>
+          <rect x="574" y="214" width="124" height="48" rx="8" transform="rotate(-0.5 636 238)" fill="url(#b5aHc)"/>
+          <rect x="708" y="214" width="124" height="48" rx="8" transform="rotate(0.3 770 238)" fill="url(#b5aHc)"/>
+          <rect x="842" y="208" width="22" height="60" rx="5" fill="#FF9F36"/>
+        </g>
+
+        <text class="b5aB" x="398" y="44">OFFSET</text>
+        <text class="b5aL" x="40" y="76">Before</text>
+        <text class="b5aS" x="40" y="94">ORDERS_STREAM</text>
+        <text class="b5aL" x="192" y="76">t1 INSERT</text>
+        <text class="b5aS" x="192" y="94">5 rows</text>
+        <text class="b5aL" x="306" y="76">t2 INSERT</text>
+        <text class="b5aS" x="306" y="94">5 rows</text>
+        <text class="b5aL" x="452" y="76">t3 INSERT</text>
+        <text class="b5aS" x="452" y="94">3 new orders</text>
+        <text class="b5aL" x="586" y="76">t4 UPDATE</text>
+        <text class="b5aS" x="586" y="94">seen as 2 rows</text>
+        <text class="b5aL" x="720" y="76">t5 INSERT</text>
+        <text class="b5aS" x="720" y="94">2 new orders</text>
+        <text class="b5aS" x="440" y="140">the change set: what SELECT FROM ORDERS_STREAM returns</text>
+        <text class="b5aL" x="40" y="172">Consume it</text>
+        <text class="b5aS" x="40" y="188">in DML</text>
+        <text class="b5aM" x="196" y="179">INSERT INTO ANALYTICS.SALES.ORDERS SELECT ... FROM ORDERS_STREAM;</text>
+        <text class="b5aB" x="760" y="204">OFFSET MOVED</text>
+        <text class="b5aL" x="40" y="234">After</text>
+        <text class="b5aS" x="40" y="252">stream is empty</text>
+        <text class="b5aL" x="192" y="244">t1</text>
+        <text class="b5aL" x="306" y="244">t2</text>
+        <text class="b5aL" x="452" y="244">t3 consumed</text>
+        <text class="b5aL" x="586" y="244">t4 consumed</text>
+        <text class="b5aL" x="720" y="244">t5 consumed</text>
+        <text class="b5aN" x="40" y="290">Constructed history of RAW.ORDERS.ORDERS. An update is recorded as a DELETE and INSERT pair.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange offset is the whole stream; the rows stay in the table</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>A stream is a bookmark, not a copy<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Reading a stream gives you the changed rows plus three metadata columns. METADATA$ACTION "Indicates the DML operation (INSERT, DELETE) recorded." METADATA$ISUPDATE marks the update case: "Updates to rows in the source object are represented as a pair of DELETE and INSERT records." METADATA$ROW_ID "Specifies a unique, immutable row ID for tracking changes over time." Creating the first stream on a table turns on change tracking, and "Enabling change tracking adds several hidden columns to the table and begins storing change tracking metadata."</p>
+        <p>Two variations matter. "An append-only stream exclusively tracks row inserts", which is cheaper to reason about when the source only ever grows. And a stream can go stale: "A stream becomes stale when its offset falls outside of the data retention period for its source table." The offset points into history that Time Travel keeps, so a stream nobody reads for longer than the table's retention loses its place. Builder session 6 covers retention.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Where pipeline design lives<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>These pages teach streams, tasks and dynamic tables as Snowflake features: what each object does, what it costs, how to turn it off. Which layers a pipeline should have, how to handle late data and backfills, and how to schedule work across systems are design questions with their own homes: <a href="https://phoebefu6.github.io/learn-data-pipelines-with-phoebe/">learn-data-pipelines</a> for pipeline design and <a href="https://phoebefu6.github.io/learn-data-orchestration-with-phoebe/">learn-data-orchestration</a> for scheduling and dependencies. If your team models its transformations in dbt, that lives in <a href="https://phoebefu6.github.io/learn-analytics-engineering-with-phoebe/">learn-analytics-engineering</a>.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The stream nobody read over the holidays.</strong> An engineer builds a stream on a staging table with a retention of one day, and the task that consumes it is suspended for a two-week freeze. In January the stream is stale: its offset points to history that no longer exists, and the change set cannot be trusted. The fix is a full reload and a new stream. The story is constructed; the staleness rule is quoted from the streams page.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers tasks and task graphs</span>
+      <h2>A task does nothing until you resume it</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">A task runs one SQL statement, or a call, on a schedule. The Introduction to tasks page is blunt about the first surprise: "When a task is created, it starts as suspended." Nothing runs, and nothing bills, until "ALTER TASK ... RESUME". Tasks can be chained: in a task graph, "also known as a directed acyclic graph (DAG)", "The root task defines when the task graph runs", and each child is created with "CREATE TASK .. AFTER" to name its parents.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 334" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CREATE TASK leaves the task suspended. ALTER TASK RESUME, highlighted, makes it follow its schedule. The root task has SCHEDULE 1 MINUTE and defines when the graph runs; two child tasks run AFTER the root. A task graph is a DAG with one root and at most 1000 tasks. Below, two ways to pay: a user-managed task on TRANSFORM_WH is billed as warehouse time and a resource monitor sees it; a serverless task is billed in platform credits with a 0.9 multiplier, and a budget sees it while a resource monitor does not.">
+        <defs>
+          <filter id="b5bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="59" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="b5bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b5bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b5bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b5bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b5bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b5bI { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+        </style>
+
+        <text class="b5bH" x="40" y="26">A TASK IS BORN SUSPENDED; RESUME STARTS THE CLOCK</text>
+
+        <g filter="url(#b5bSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="60" width="190" height="60" rx="10" transform="rotate(-0.8 135 90)" fill="#EAF7FD"/>
+          <path d="M234 90 L258 90" marker-end="url(#b5bAr)"/>
+          <rect x="262" y="60" width="190" height="60" rx="10" transform="rotate(0.7 357 90)" fill="#FF9F36"/>
+          <path d="M456 90 L480 90" marker-end="url(#b5bAr)"/>
+          <rect x="484" y="50" width="170" height="80" rx="10" transform="rotate(-0.5 569 90)" fill="#29B5E8"/>
+          <path d="M658 76 L696 66" marker-end="url(#b5bAr)"/>
+          <path d="M658 106 L696 124" marker-end="url(#b5bAr)"/>
+          <rect x="700" y="40" width="140" height="48" rx="8" transform="rotate(0.8 770 64)" fill="#DDF3FC"/>
+          <rect x="700" y="104" width="140" height="48" rx="8" transform="rotate(-0.7 770 128)" fill="#DDF3FC"/>
+          <rect x="40" y="176" width="800" height="36" rx="8" transform="rotate(0.2 440 194)" fill="#FFFFFF"/>
+          <rect x="40" y="232" width="390" height="58" rx="10" transform="rotate(-0.4 235 261)" fill="#FFFFFF"/>
+          <rect x="450" y="232" width="390" height="58" rx="10" transform="rotate(0.4 645 261)" fill="#DDF3FC"/>
+        </g>
+
+        <text class="b5bL" x="54" y="86">CREATE TASK</text>
+        <text class="b5bS" x="54" y="104">state: suspended</text>
+        <text class="b5bL" x="276" y="86">ALTER TASK ... RESUME</text>
+        <text class="b5bI" x="276" y="104">now it follows SCHEDULE</text>
+        <text class="b5bL" x="498" y="78">ROOT TASK</text>
+        <text class="b5bI" x="498" y="96">SCHEDULE = '1 MINUTE'</text>
+        <text class="b5bI" x="498" y="114">defines when it runs</text>
+        <text class="b5bL" x="712" y="62">CHILD A</text>
+        <text class="b5bS" x="712" y="78">AFTER the root</text>
+        <text class="b5bL" x="712" y="126">CHILD B</text>
+        <text class="b5bS" x="712" y="142">AFTER the root</text>
+        <text class="b5bN" x="54" y="199">Task graph, also called a DAG: one root task, children declared with AFTER, at most 1000 tasks.</text>
+        <text class="b5bL" x="54" y="256">User-managed: WAREHOUSE = TRANSFORM_WH</text>
+        <text class="b5bS" x="54" y="276">billed as warehouse time; a resource monitor sees it</text>
+        <text class="b5bL" x="464" y="256">Serverless: Snowflake assigns compute</text>
+        <text class="b5bS" x="464" y="276">x 0.9 multiplier; budgets see it, monitors do not</text>
+        <text class="b5bN" x="40" y="318">Task names are illustrative. Multiplier from Consumption Table 5, read 7 December 2026; re-verify.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange step is the one people forget, in both directions</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Tasks start suspended<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>"To allow a task to follow a schedule or detect events continuously, use ALTER TASK ... RESUME." The schedule is either an interval, as in the docs' example <code>SCHEDULE='10 SECONDS'</code>, or a CRON expression: "To define a schedule based on a specific time or day, use the SCHEDULE" parameter with USING CRON. A task can also skip its run when there is nothing to do, with a condition such as <code>WHEN SYSTEM$STREAM_HAS_DATA('orders_stream')</code>, which is the docs' own pairing of a task with a stream.</p>
+        <p>In a graph, only the root task carries the schedule; children name their parents with AFTER. "A task graph is limited to a maximum of 1000 tasks." The habit that saves trials is symmetrical: you resume a task on purpose, and you suspend it on purpose. A resumed task on a one-minute schedule is a warehouse that never gets to sleep, as Part 3 prices.</p>
+        <p>One privilege trips most first runs: the role that owns a task needs the account-level EXECUTE TASK privilege to run or resume it, and a serverless task also needs EXECUTE MANAGED TASK. Both are granted by ACCOUNTADMIN, for example <code>GRANT EXECUTE TASK ON ACCOUNT TO ROLE TRANSFORMER;</code>.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Warehouse or serverless: who pays which way<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Tasks come in two compute models. User-managed: "With this model, you have full control of the compute resources used for each workload." The task names a warehouse, its runs bill as that warehouse's time, with the same 60-second minimum on every resume, and a resource monitor on that warehouse sees them. Serverless: "Snowflake predicts resources that are needed and assigns them automatically." The Service Consumption Table (Table 5, effective 3 December 2026) bills Serverless Tasks at a compute multiplier of 0.9 and a cloud services multiplier of 1, with one Compute-Hour "comparable to running an XS Virtual Warehouse for one hour". Serverless Tasks Flex is listed at 0.5.</p>
+        <p>The catch is visibility. "Resource monitors work for warehouses only. You can't use a resource monitor to track spending associated with serverless features and AI services." A budget can track SERVERLESS_TASK; a resource monitor never will. Re-verify the multipliers before delivery.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The pipeline that never ran.</strong> A team ships a root task and three children, reviews the SQL, and waits for the morning numbers. Nothing arrives, and no error appears anywhere, because every task was created suspended and nobody ran RESUME. The next week they resume the root and the children stay suspended. The story is constructed; "When a task is created, it starts as suspended" is quoted from the tasks page.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers dynamic tables, target lag, and what a schedule costs</span>
+      <h2>Freshness is a price you set</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">A dynamic table replaces the stream-plus-task pair for many transformations: "A dynamic table materializes the results of a SELECT query and keeps them up to date." You do not write the schedule; you state a freshness: "Target lag tells Snowflake how fresh the data must be." Then "The virtual warehouse runs each refresh query", and Dynamic table costs says it plainly: "Virtual warehouse compute is the primary cost for most dynamic table workloads." So the target lag is a dial on your bill.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 288" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Credits per day for one constructed 8-second refresh on an X-Small warehouse with auto-suspend 60 seconds, by schedule. Every 1 minute, 1,440 refreshes: 23.992 credits, 86.7 percent billed idle, highlighted, because the warehouse never gets to suspend. Every 5 minutes, 288 refreshes: 5.440 credits. Every 15 minutes, 96 refreshes: 1.813 credits. Every 60 minutes, 24 refreshes: 0.453 credits. The last three are 88.2 percent billed idle.">
+        <defs>
+          <filter id="b5cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="61" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+        </defs>
+        <style>
+          .b5cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b5cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b5cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b5cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b5cV { font: 800 18px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+        </style>
+
+        <text class="b5cH" x="40" y="26">ONE 8-SECOND REFRESH, FOUR SCHEDULES, CREDITS PER DAY</text>
+
+        <g filter="url(#b5cSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="210" y="46" width="560" height="34" rx="6" transform="rotate(-0.2 490 63)" fill="#FF9F36"/>
+          <rect x="210" y="96" width="127" height="34" rx="6" transform="rotate(0.4 273 113)" fill="#DDF3FC"/>
+          <rect x="210" y="146" width="42" height="34" rx="6" fill="#DDF3FC"/>
+          <rect x="210" y="196" width="11" height="34" rx="3" fill="#DDF3FC"/>
+        </g>
+
+        <text class="b5cL" x="40" y="60">every 1 min</text>
+        <text class="b5cS" x="40" y="76">1,440 refreshes</text>
+        <text class="b5cL" x="224" y="68">86.7% billed idle: the warehouse never gets to suspend</text>
+        <text class="b5cV" x="780" y="70">23.992</text>
+        <text class="b5cL" x="40" y="110">every 5 min</text>
+        <text class="b5cS" x="40" y="126">288 refreshes</text>
+        <text class="b5cV" x="347" y="120">5.440</text>
+        <text class="b5cS" x="410" y="118">88.2% billed idle</text>
+        <text class="b5cL" x="40" y="160">every 15 min</text>
+        <text class="b5cS" x="40" y="176">96 refreshes</text>
+        <text class="b5cV" x="262" y="170">1.813</text>
+        <text class="b5cS" x="325" y="168">88.2% billed idle</text>
+        <text class="b5cL" x="40" y="210">every 60 min</text>
+        <text class="b5cS" x="40" y="226">24 refreshes</text>
+        <text class="b5cV" x="231" y="220">0.453</text>
+        <text class="b5cS" x="294" y="218">88.2% billed idle</text>
+        <text class="b5cN" x="40" y="254">Constructed refresh: 8 s of work on an X-Small, auto-suspend 60 s, for 24 hours. Credits engine, real output.</text>
+        <text class="b5cN" x="40" y="274">From 5 minutes up, each refresh pays its 8 s plus 60 s of waiting to suspend.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange bar is what "make it real time" costs before anyone asks why</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Freshness is a price<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>A dynamic table refreshes in one of three modes. "INCREMENTAL processes only the rows that changed since the last refresh." "FULL refreshes the entire result set." "AUTO lets Snowflake choose at creation time." Besides the warehouse there are two smaller lines: cloud services for "Metadata checks that detect upstream changes and decide whether a warehouse refresh is needed", billed only above the daily 10% threshold, and storage for "Materialized results, Time Travel data, and fail-safe copies." A dynamic table further up a chain can use <code>TARGET_LAG = DOWNSTREAM</code>, so it refreshes "only when their downstream dependents need fresh data."</p>
+        <p>The chart is the course's credits engine replaying a constructed refresh, 8 seconds of work on an X-Small with auto-suspend at 60 seconds, with Snowflake's 60-second minimum on every resume: every 1 minute 23.992 credits a day, every 5 minutes 5.440, every 15 minutes 1.813, every 60 minutes 0.453. The same engine runs the credits meter on the <a href="b8-the-credits-and-roles-bench.html#bench">session 8 bench</a>. Your refresh will not take exactly 8 seconds; the shape of the curve is the lesson.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Why a 1-minute schedule is mostly waiting<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Do the arithmetic the engine did. At every 5, 15 or 60 minutes, each refresh resumes the warehouse, works 8 seconds, then waits 60 seconds for auto-suspend: 68 billed seconds, of which 60 are idle, which is the 88.2%. At 288 refreshes that is 19,584 seconds, or 5.440 credits at 1 credit an hour. At every minute the next refresh arrives before the warehouse can suspend, so it simply runs all day: 24 hours less a few seconds, 23.992 credits, with 52 of every 60 seconds idle, which is the 86.7%.</p>
+        <p>Two lessons follow (derived). Below the auto-suspend window, the schedule stops mattering and the warehouse stays on. Above it, cost scales with the number of refreshes, not the size of the change. If the business needs hourly numbers, a 60-minute lag is 0.453 credits a day; a 1-minute lag is about 53 times that.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The dashboard that needed hourly data and got minutely.</strong> A sales dashboard is read twice a day. The engineer sets the dynamic table's target lag to 1 minute "to be safe". On the constructed refresh above that is 23.992 credits a day against 0.453 for an hourly lag: about 23.5 credits, or about 70.6 USD a day at 3.00 USD per credit (derived; re-verify prices before delivery), for freshness nobody looks at. The story is constructed.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>A stream, a task and a dynamic table, then off</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">Eight steps. Steps 1 to 6 run in your trial worksheet: these pages could not log in, so the SQL is shown and the replies are described, not copied. Start the clock at step 4 and give the pipeline about 20 minutes before step 6; that is the budget above. Steps 7 and 8 really ran: the course ran its credits engine on the cadence question, Python 3.11.11, on 7 December 2026.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 196" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five boxes in a row, the build-along: a stream on RAW.ORDERS.ORDERS; changes, 3 inserts and 1 update; a task every minute that you resume; a dynamic table with a 1-minute lag on TRANSFORM_WH; and suspend all three, the task, the dynamic table and the warehouse, highlighted. Below, the budget: about 0.344 credits.">
+        <defs>
+          <filter id="b5dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="67" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="b5dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b5dH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b5dL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b5dS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b5dN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b5dI { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+        </style>
+
+        <text class="b5dH" x="40" y="26">FIVE MOVES, AND THE LAST ONE IS THE IMPORTANT ONE</text>
+
+        <g filter="url(#b5dSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="44" width="140" height="80" rx="10" transform="rotate(-1 110 84)" fill="#DDF3FC"/>
+          <path d="M184 84 L202 84" marker-end="url(#b5dAr)"/>
+          <rect x="206" y="44" width="140" height="80" rx="10" transform="rotate(0.8 276 84)" fill="#EAF7FD"/>
+          <path d="M350 84 L368 84" marker-end="url(#b5dAr)"/>
+          <rect x="372" y="44" width="140" height="80" rx="10" transform="rotate(-0.6 442 84)" fill="#DDF3FC"/>
+          <path d="M516 84 L534 84" marker-end="url(#b5dAr)"/>
+          <rect x="538" y="44" width="140" height="80" rx="10" transform="rotate(0.9 608 84)" fill="#DDF3FC"/>
+          <path d="M682 84 L700 84" marker-end="url(#b5dAr)"/>
+          <rect x="704" y="44" width="136" height="80" rx="10" transform="rotate(-0.8 772 84)" fill="#FF9F36"/>
+        </g>
+
+        <text class="b5dL" x="52" y="72">STREAM</text>
+        <text class="b5dS" x="52" y="90">on RAW.ORDERS</text>
+        <text class="b5dS" x="52" y="106">.ORDERS</text>
+        <text class="b5dL" x="218" y="72">CHANGES</text>
+        <text class="b5dS" x="218" y="90">3 inserts</text>
+        <text class="b5dS" x="218" y="106">1 update</text>
+        <text class="b5dL" x="384" y="72">TASK</text>
+        <text class="b5dS" x="384" y="90">every 1 minute</text>
+        <text class="b5dS" x="384" y="106">then RESUME it</text>
+        <text class="b5dL" x="550" y="72">DYNAMIC TABLE</text>
+        <text class="b5dS" x="550" y="90">lag 1 minute</text>
+        <text class="b5dS" x="550" y="106">on TRANSFORM_WH</text>
+        <text class="b5dL" x="716" y="72">SUSPEND ALL</text>
+        <text class="b5dI" x="716" y="90">task, table</text>
+        <text class="b5dI" x="716" y="106">and warehouse</text>
+        <text class="b5dN" x="40" y="164">Budget for about 20 minutes of pipeline and its checks: about 0.344 credits (Gen1 X-Small), computed, not guessed.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange box is the one that stops tonight's pipeline billing tomorrow</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Make TRANSFORM_WH, trial-sized.</strong> In Quillbank's constructed design TRANSFORM_WH is a Medium; on the trial it is an X-Small with auto-suspend at 60 seconds, which is what the budget assumes. It starts suspended, so creating it costs nothing.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 1</span>USE ROLE SYSADMIN;
+CREATE WAREHOUSE IF NOT EXISTS TRANSFORM_WH
+  WAREHOUSE_SIZE = 'XSMALL'
+  AUTO_SUSPEND = 60
+  AUTO_RESUME = TRUE
+  INITIALLY_SUSPENDED = TRUE;
+USE WAREHOUSE TRANSFORM_WH;
+USE SCHEMA RAW.ORDERS;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>A success status for the warehouse (or a note that it already exists), then
+a success status for each USE line.</div>
+      </div>
+      <div class="step">
+        <p><strong>Put a stream on the orders table and make some changes.</strong> The three new rows are constructed Quillbank orders; the UPDATE changes order 100003 from builder session 1, a row that existed before the stream.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 2</span>CREATE OR REPLACE STREAM ORDERS_STREAM ON TABLE RAW.ORDERS.ORDERS;
+
+INSERT INTO ORDERS VALUES
+  (100011, '2026-12-01 09:12:00', 507, 'web', 129.00),
+  (100012, '2026-12-01 09:40:00', 508, 'app',  56.75),
+  (100013, '2026-12-01 10:03:00', 501, 'web',  23.40);
+UPDATE ORDERS SET TOTAL_USD = 45.00 WHERE ORDER_ID = 100003;
+
+SELECT ORDER_ID, CHANNEL, TOTAL_USD, METADATA$ACTION, METADATA$ISUPDATE
+FROM ORDERS_STREAM
+ORDER BY ORDER_ID, METADATA$ACTION;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>5 rows, following from the changes above:
+  100003 twice, once as DELETE (TOTAL_USD 42.00) and once as INSERT (45.00), METADATA$ISUPDATE TRUE
+  100011, 100012, 100013 as INSERT, METADATA$ISUPDATE FALSE
+Reading the stream in a plain SELECT is how you inspect it; the INSERT in step 3 is what consumes it.</div>
+      </div>
+      <div class="step">
+        <p><strong>Create the task that moves new orders, and resume it.</strong> It reads only fresh inserts; update pairs are a homework item. The target table copies the raw table's columns if it does not exist yet.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 3</span>CREATE DATABASE IF NOT EXISTS ANALYTICS;
+CREATE SCHEMA IF NOT EXISTS ANALYTICS.SALES;
+CREATE TABLE IF NOT EXISTS ANALYTICS.SALES.ORDERS LIKE RAW.ORDERS.ORDERS;
+
+CREATE OR REPLACE TASK RAW.ORDERS.MOVE_NEW_ORDERS
+  WAREHOUSE = TRANSFORM_WH
+  SCHEDULE = '1 MINUTE'
+AS
+  INSERT INTO ANALYTICS.SALES.ORDERS
+  SELECT ORDER_ID, ORDERED_AT, CUSTOMER_ID, CHANNEL, TOTAL_USD
+  FROM RAW.ORDERS.ORDERS_STREAM
+  WHERE METADATA$ACTION = 'INSERT' AND METADATA$ISUPDATE = FALSE;
+
+SHOW TASKS LIKE 'MOVE_NEW_ORDERS';
+ALTER TASK RAW.ORDERS.MOVE_NEW_ORDERS RESUME;
+SHOW TASKS LIKE 'MOVE_NEW_ORDERS';</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>The first SHOW TASKS row has state suspended, as the tasks page promises.
+After RESUME, the state column no longer reads suspended. If RESUME fails with a privilege error
+instead, read the message: it names the privilege your role is missing.
+About a minute later, SELECT COUNT(*) FROM ANALYTICS.SALES.ORDERS has grown by 3,
+and SELECT * FROM RAW.ORDERS.ORDERS_STREAM returns no rows: the offset moved.</div>
+      </div>
+      <div class="step">
+        <p><strong>Create a dynamic table on top, with a 1-minute target lag.</strong> Start your 20-minute clock here.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 4</span>CREATE OR REPLACE DYNAMIC TABLE ANALYTICS.SALES.ORDERS_BY_CHANNEL
+  TARGET_LAG = '1 minute'
+  WAREHOUSE = TRANSFORM_WH
+AS
+  SELECT CHANNEL, COUNT(*) AS ORDERS, SUM(TOTAL_USD) AS REVENUE_USD
+  FROM ANALYTICS.SALES.ORDERS
+  GROUP BY CHANNEL;
+
+SELECT * FROM ANALYTICS.SALES.ORDERS_BY_CHANNEL ORDER BY CHANNEL;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>A one-line success status, then a grid with one row per CHANNEL
+(app and web if you followed sessions 1 to 5). The counts and sums follow from whatever is in
+ANALYTICS.SALES.ORDERS on your account; the 3 orders from step 2 are in them.</div>
+      </div>
+      <div class="step">
+        <p><strong>Watch a change travel the whole way.</strong> About ten minutes in, add two constructed orders to the raw table and read the summary again a couple of minutes later. The task carries them to ANALYTICS.SALES.ORDERS, the dynamic table picks them up within its lag.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 5</span>INSERT INTO RAW.ORDERS.ORDERS VALUES
+  (100014, '2026-12-01 11:20:00', 509, 'app', 88.00),
+  (100015, '2026-12-01 11:31:00', 502, 'app', 14.50);
+
+-- two or three minutes later:
+SELECT * FROM ANALYTICS.SALES.ORDERS_BY_CHANNEL ORDER BY CHANNEL;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>The app row's ORDERS has grown by 2 and its REVENUE_USD by 102.50 against your step 4 grid.
+The web row is unchanged. If the app row has not moved yet, wait a minute and run it again.</div>
+      </div>
+      <div class="step">
+        <p><strong>After about 20 minutes, turn it all off.</strong> Suspend the task, the dynamic table and the warehouse, in that order, so nothing wakes the warehouse again.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 6</span>ALTER TASK RAW.ORDERS.MOVE_NEW_ORDERS SUSPEND;
+ALTER DYNAMIC TABLE ANALYTICS.SALES.ORDERS_BY_CHANNEL SUSPEND;
+ALTER WAREHOUSE TRANSFORM_WH SUSPEND;
+SHOW TASKS LIKE 'MOVE_NEW_ORDERS';</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>A success status three times, and the task row's state reads suspended again.
+Tomorrow, WAREHOUSE_METERING_HISTORY shows TRANSFORM_WH with a fraction of a credit,
+of the same order as the budget box (about 0.34).</div>
+      </div>
+      <div class="step">
+        <p><strong>Price the schedule, not just tonight.</strong> The course ran this script with its credits engine, Python 3.11.11, on 7 December 2026: one constructed 8-second refresh, repeated every 1, 5, 15 and 60 minutes for a day on an X-Small with auto-suspend at 60 seconds. It is shown in two parts that run as one file.</p>
+        <div class="prompt-box good"><span class="label">★ Step 7a · the cadence script, part 1 (run by the course with its credits engine)</span>"""Builder session 5, run locally: what keeping a pipeline fresh costs on a user-managed XS warehouse, on the
+course credits engine (Python twin). A refresh every N minutes for 24 hours, each refresh 8 s of work,
+auto-suspend 60 s. Constructed; serverless tasks bill differently (multiplier 0.9 in the Consumption Table)."""
+import json, os, sys
+H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, H)
+import credits_ref as C
+D = json.load(open(os.path.join(H, "quillbank-day.json")))</div>
+        <div class="prompt-box good"><span class="label">★ Step 7b · the cadence script, part 2 (run by the course with its credits engine)</span>for every in (1, 5, 15, 60):
+    qs = [{"id": i, "kind": "r", "arr": 30 + i * every * 60, "after": -1, "work": 8, "par": 500, "cs": 300}
+          for i in range(24 * 60 // every)]
+    o = C.run_plan([C.W("TRANSFORM_WH", "XS", 60, 1, 1, "STANDARD", ["r"])], D, "correct", qs, 86400)
+    print("refresh every %2d min: %4d refreshes, %6.3f credits a day, %5.1f%% billed idle" % (every, len(qs), o["total"], 100 * o["idle_share"]))</div>
+      </div>
+      <div class="step">
+        <p><strong>Read the result.</strong> Five times the refreshes, from every 5 minutes to every minute, is not five times the cost here; it is about 4.4 times, because at 1 minute the warehouse simply never stops, and the 60-minute schedule is cheaper still.</p>
+        <div class="prompt-box good"><span class="label">★ Step 8 · python b5_pipeline_cost.py (real output)</span>refresh every  1 min: 1440 refreshes, 23.992 credits a day,  86.7% billed idle
+refresh every  5 min:  288 refreshes,  5.440 credits a day,  88.2% billed idle
+refresh every 15 min:   96 refreshes,  1.813 credits a day,  88.2% billed idle
+refresh every 60 min:   24 refreshes,  0.453 credits a day,  88.2% billed idle</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ The pipeline that eats the trial overnight</span>ALTER TASK RAW.ORDERS.MOVE_NEW_ORDERS RESUME;
+-- ...and close the laptop without step 6.
+-- A 1-minute task keeps TRANSFORM_WH awake: about 24 credits a day on an X-Small,
+-- every day, whether any orders arrived or not.</div>
+
+    <div class="callout tip">
+      <p><strong>Write the SUSPEND before the RESUME.</strong> When you create a task or a dynamic table in a worksheet, type its SUSPEND line at the bottom first, then go back and resume. The off switch is then one click away, and anyone who opens your worksheet sees both.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 6</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Carry updates, not just inserts.</strong> Update one order in RAW.ORDERS.ORDERS and read the stream. Sketch, on paper, a MERGE that applies the DELETE and INSERT pair to ANALYTICS.SALES.ORDERS. Do not resume the task to test it tonight.</li>
+      <li><strong>Read the append-only option.</strong> Find it on the CREATE STREAM reference page, create an append-only stream on the same table, make one insert and one update, and compare what each stream returns.</li>
+      <li><strong>Check your bill.</strong> Tomorrow, read WAREHOUSE_METERING_HISTORY for TRANSFORM_WH and compare it with the 0.344 budget. If it is much higher, find the minute you forgot step 6.</li>
+      <li><strong>Pick a lag for a real dashboard.</strong> Choose one report your team reads, write down how often it is opened, and use the four numbers from step 8 to argue for a target lag in one sentence.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and builder session 5 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">1 · A task runs <code>INSERT INTO ANALYTICS.SALES.ORDERS SELECT ... FROM ORDERS_STREAM</code> and commits. What happens to the stream?</p>
+      <button class="qopt" type="button">A · Its rows are deleted from RAW.ORDERS.ORDERS</button>
+      <button class="qopt" type="button">B · Its offset moves to the end, so the change set starts empty</button>
+      <button class="qopt" type="button">C · Nothing; a stream only moves when you recreate it</button>
+      <button class="qopt" type="button">D · It becomes stale</button>
+      <p class="qwhy">A stream is an offset into the table's history, not a copy. Consuming it in a DML statement that commits moves the offset; the source rows stay. Staleness is different: the offset falling outside the source table's retention period.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">2 · You run CREATE TASK with a schedule of 1 minute and wait ten minutes. Nothing has run. Why?</p>
+      <button class="qopt" type="button">A · Tasks need a serverless multiplier first</button>
+      <button class="qopt" type="button">B · The warehouse auto-suspended</button>
+      <button class="qopt" type="button">C · Task graphs need at least two tasks</button>
+      <button class="qopt" type="button">D · "When a task is created, it starts as suspended"; it needs ALTER TASK ... RESUME</button>
+      <p class="qwhy">Straight from the tasks page. A suspended warehouse would auto-resume for the task; a single task is fine on its own.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">3 · On the constructed 8-second refresh (X-Small, auto-suspend 60), roughly how do a 1-minute and a 60-minute schedule compare per day?</p>
+      <button class="qopt" type="button">A · 23.992 credits against 0.453: about 53 times more</button>
+      <button class="qopt" type="button">B · 60 times more, because there are 60 times the refreshes</button>
+      <button class="qopt" type="button">C · About the same, because the work is the same 8 seconds</button>
+      <button class="qopt" type="button">D · 1.813 against 0.453</button>
+      <p class="qwhy">The course's credits engine: at 1 minute the warehouse never suspends, so it bills almost the whole day; at 60 minutes each refresh pays 68 seconds. 1.813 is the 15-minute figure.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Streams, offsets, metadata columns, append-only, staleness</span><span class="note">Introduction to streams, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Tasks start suspended, RESUME, schedules, serverless and user-managed</span><span class="note">Introduction to tasks, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Task graphs: root task, AFTER, 1000-task limit</span><span class="note">Task graphs, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Dynamic tables, target lag, refresh modes, DOWNSTREAM</span><span class="note">Dynamic tables, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">What a dynamic table costs</span><span class="note">Dynamic table costs, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Serverless Tasks multiplier 0.9, Flex 0.5</span><span class="note">Snowflake Service Consumption Table, Table 5, effective 3 December 2026, read 7 December 2026; re-verify before delivery</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">The cadence costs: 23.992, 5.440, 1.813, 0.453 credits a day</span><span class="note">Computed by the course's credits engine on a constructed refresh; real output, Python 3.11.11</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Builder session 5 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Stream</b><span>An offset on a table. Consumed in DML, the offset moves. Stale outside retention.</span></div>
+      <div class="cheat-item"><b>Update in a stream</b><span>A DELETE and INSERT pair with METADATA$ISUPDATE TRUE.</span></div>
+      <div class="cheat-item"><b>Task</b><span>Created suspended. ALTER TASK ... RESUME to start, SUSPEND to stop.</span></div>
+      <div class="cheat-item"><b>Task graph</b><span>One root holds the schedule; children use AFTER; up to 1000 tasks.</span></div>
+      <div class="cheat-item"><b>Dynamic table</b><span>A SELECT kept fresh. TARGET_LAG sets how fresh; the warehouse pays.</span></div>
+      <div class="cheat-item"><b>The price of a lag</b><span>Constructed refresh, X-Small: 1 min 23.992, 60 min 0.453 credits a day.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>Quillbank's customer emails and regional sales need guarding, and somebody will run an UPDATE without a WHERE. Session 6 writes a masking policy and a row access policy and tests them as two roles, then goes back in time with AT, UNDROP and a zero-copy clone.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Builder session 5 of 8 · learn-snowflake-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="b4-building-the-role-hierarchy.html">← Prev: Building the role hierarchy</a> &nbsp;·&nbsp; <a href="b6-masking-row-access-and-recovery.html">Next: Masking, row access and recovery →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>

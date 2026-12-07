@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Builder session 7 of 8. Build a Snowpark Python DataFrame over Quillbank's product reviews on your laptop in local testing mode, run the same code against a trial warehouse and find the SQL it pushed down, and meet Notebooks in Workspaces and Snowpark-optimized warehouses.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="Snowpark Python and Notebooks - learn snowflake with phoebe">
+<meta property="og:description" content="Builder session 7 of 8. Lazy DataFrames that push down as SQL, a local emulator that needs no account, and where notebooks live now.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/courses/b7-snowpark-python-and-notebooks.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Snowpark Python and Notebooks - learn snowflake with phoebe">
+<meta name="twitter:description" content="Builder session 7 of 8. Snowpark DataFrames locally and on a warehouse, and Notebooks in Workspaces.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Builder session 7 · Snowpark Python and Notebooks - learn snowflake with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=1">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-snowflake-with-phoebe</a> / Builder session 7 of 8</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Snowflake with Phoebe · Builder track · Session 7 of 8</div>
+    <h1><span class="accent">Snowpark Python</span> and Notebooks</h1>
+    <p class="sub">Quillbank's AI team writes Python, and they want to work on product reviews without dragging the table onto a laptop. Tonight you build a Snowpark DataFrame that describes the work instead of doing it, run it on your laptop against Snowflake's local emulator with no account at all, then point the same code at a trial warehouse and find the single SQL statement it sent. Notebooks get a new name on the way.</p>
+    <div class="chip-row">
+      <span class="chip level">🟠 Applied</span>
+      <span class="chip audience">Data engineers, analysts, platform builders</span>
+      <span class="chip audience">Trial account, a browser, Python 3.11</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Lazy DataFrames, local testing, Notebooks</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: laptop first, then DS_WH</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Snowpark lets you "process data in Snowflake without moving data to the system where your application code runs." Tonight has two halves. The laptop half really ran: snowflake-snowpark-python 1.59.0 in local testing mode on Python 3.11.11, on 7 December 2026, and its box says "real output". The Snowflake half could not run when these pages were written, so its code is in boxes labelled "shown" and its replies are described, not copied. The five product reviews are constructed Quillbank Outfitters rows. Snowflake's facts were read at docs.snowflake.com and pypi.org on 7 December 2026.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="sf-budget">
+      <span class="sf-budget-k">Credit budget for this session · computed by the course's credits engine</span>
+      <span class="sf-budget-n">about 0.178 credits</span>
+      <p>About 15 Snowpark DataFrame actions pushed down as SQL on DS_WH, an X-Small standard warehouse with auto-suspend at 60 seconds, at first-generation (Gen1) rates: about 0.54 USD at the Enterprise on-demand price of 3.00 USD per credit in AWS US East. A second-generation (Gen2) X-Small bills 1.35 times as much on AWS: about 0.241 credits. Quillbank's design calls DS_WH Snowpark-optimized, but the smallest Snowpark-optimized size at the default MEMORY_16X is Medium at 6 credits an hour, so on the trial DS_WH stays a standard X-Small. The workload is constructed; your own pace will differ. Re-verify prices before delivery.</p>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A Python script that summarises Quillbank's reviews by SKU and runs unchanged in two places: on your laptop against the local emulator, with no account and no bill, and on DS_WH in your trial, where you have read the one SQL statement Snowpark sent. Plus a clear picture of which notebook product to open and when a Snowpark-optimized warehouse is worth its price.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers lazy DataFrames that push down as SQL</span>
+      <h2>Python describes the work; the warehouse does it</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">The DataFrames page puts it in one sentence: "A DataFrame represents a relational dataset that is evaluated lazily: it only executes when a specific action is triggered." Every filter, group_by and agg you chain only adds a step to a plan held in Python. Then an action such as collect() or show() arrives, and "An action causes the DataFrame to be evaluated and sends the corresponding SQL statement to the server for execution." The data stays where it is; only the answer travels.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 258" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="On the laptop, Python chains table, filter, group_by, and agg with sort into a plan; nothing has run and no warehouse has woken. An action, collect, highlighted, sends the SQL to the server. DS_WH runs one SELECT with GROUP BY near the data. Only the result rows travel back to Python.">
+        <defs>
+          <filter id="b7aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="97" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b7aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b7aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b7aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b7aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b7aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b7aM { font: 600 11px ui-monospace, Menlo, monospace; fill: #10222E; }
+          .b7aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b7aI { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+        </style>
+
+        <text class="b7aH" x="40" y="26">A DATAFRAME IS A PLAN UNTIL AN ACTION SENDS IT</text>
+
+        <g filter="url(#b7aSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="46" width="380" height="150" rx="12" transform="rotate(-0.3 230 121)" fill="#EAF7FD"/>
+          <rect x="56" y="84" width="76" height="36" rx="6" fill="#FFFFFF"/>
+          <path d="M134 102 L144 102" marker-end="url(#b7aAr)"/>
+          <rect x="146" y="84" width="76" height="36" rx="6" fill="#FFFFFF"/>
+          <path d="M224 102 L234 102" marker-end="url(#b7aAr)"/>
+          <rect x="236" y="84" width="76" height="36" rx="6" fill="#FFFFFF"/>
+          <path d="M314 102 L324 102" marker-end="url(#b7aAr)"/>
+          <rect x="326" y="84" width="76" height="36" rx="6" fill="#FFFFFF"/>
+          <path d="M424 115 L446 115" marker-end="url(#b7aAr)"/>
+          <rect x="450" y="80" width="150" height="70" rx="10" transform="rotate(0.8 525 115)" fill="#FF9F36"/>
+          <path d="M604 115 L636 115" marker-end="url(#b7aAr)"/>
+          <rect x="640" y="46" width="200" height="150" rx="12" transform="rotate(0.4 740 121)" fill="#DDF3FC"/>
+          <rect x="656" y="128" width="168" height="52" rx="8" fill="url(#b7aHc)"/>
+          <path d="M740 200 L740 222 L230 222 L230 202" marker-end="url(#b7aAr)"/>
+        </g>
+
+        <text class="b7aL" x="54" y="70">Your laptop: Python builds a plan</text>
+        <text class="b7aL" x="66" y="107">table</text>
+        <text class="b7aL" x="156" y="107">filter</text>
+        <text class="b7aL" x="244" y="107">group_by</text>
+        <text class="b7aS" x="334" y="106">agg, sort</text>
+        <text class="b7aS" x="56" y="146">nothing has run; no warehouse has woken</text>
+        <text class="b7aM" x="56" y="174">summary = reviews.filter(...)...</text>
+        <text class="b7aL" x="464" y="106">collect()</text>
+        <text class="b7aI" x="464" y="124">sends the SQL</text>
+        <text class="b7aI" x="464" y="140">to the server</text>
+        <text class="b7aL" x="654" y="70">DS_WH runs it</text>
+        <text class="b7aM" x="654" y="90">SELECT ... GROUP BY</text>
+        <text class="b7aS" x="654" y="110">one statement</text>
+        <text class="b7aL" x="668" y="150">REVIEWS rows</text>
+        <text class="b7aS" x="668" y="168">stay in Snowflake</text>
+        <text class="b7aN" x="300" y="244">Only the result rows travel back to Python: 3 summary rows, not the reviews.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange action is the only moment anything runs or bills</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>Nothing runs until an action<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Two consequences follow from "evaluated lazily". First, building a DataFrame is free and instant, even over a huge table: you can chain twenty transformations and no warehouse wakes. Second, the action is where cost and errors arrive. A typo in a column name surfaces at collect(), not at the line you wrote it, and the warehouse resumes, with its 60-second minimum, at the first action.</p>
+        <p>The same Snowpark library also builds user-defined functions, table functions, and stored procedures; a UDTF "processes data and returns data in a set of rows with one or more columns", and the guide suggests you "Write a stored procedure that you can call to process data, or automate with a task to build a data pipeline", which links tonight to the tasks of builder session 5.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Where model serving and RAG live<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>These pages treat Snowpark as the way Python reaches governed data in Snowflake. Training, serving and monitoring models, and designing retrieval-augmented generation over documents like Quillbank's reviews, are their own subjects: <a href="https://phoebefu6.github.io/learn-ai-infra-with-phoebe/">learn-ai-infra</a> for model serving and the infrastructure under it, and <a href="https://phoebefu6.github.io/learn-rag-with-phoebe/">learn-rag</a> for retrieval design. Builder session 8 calls one Cortex AI Functions (formerly Cortex AISQL) function, AI_COMPLETE, from SQL; that is as far as these pages go.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The pandas script that pulled 40 million rows to a laptop.</strong> A data scientist reads a constructed 40-million-row clickstream table into pandas to count sessions per day. The laptop fans spin for an hour, memory runs out, and the result would have been 365 rows. The same count written as a Snowpark group_by would have sent one SQL statement and returned those 365 rows. The story and its numbers are constructed.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers the local testing mode</span>
+      <h2>An emulator on your laptop, no account needed</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Snowflake ships a way to run Snowpark code without Snowflake. The Local testing framework page says it "is an emulator that allows you to create and operate on Snowpark Python DataFrames locally", and you switch it on with one configuration line: <code>Session.builder.config('local_testing', True).create()</code>. Your DataFrame code stays the same; the session underneath it changes.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 262" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A Python session created with Session.builder, config local_testing True, highlighted, and create. It talks to an emulator on the laptop that creates and operates on DataFrames locally, fed by five constructed REVIEWS rows held in Python lists. Below, what is not there: no warehouse, no billing, and no SQL passthrough, which is reported rather than read at source.">
+        <defs>
+          <filter id="b7bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="101" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b7bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b7bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b7bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b7bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b7bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b7bM { font: 600 11px ui-monospace, Menlo, monospace; fill: #10222E; }
+          .b7bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="b7bH" x="40" y="26">LOCAL TESTING: SAME DATAFRAME CODE, NO ACCOUNT</text>
+
+        <g filter="url(#b7bSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="50" width="330" height="110" rx="10" transform="rotate(-0.4 205 105)" fill="#FFFFFF"/>
+          <rect x="56" y="88" width="298" height="28" rx="6" fill="#FF9F36"/>
+          <path d="M374 105 L406 105" marker-end="url(#b7bAr)"/>
+          <rect x="410" y="50" width="200" height="110" rx="10" transform="rotate(0.5 510 105)" fill="#DDF3FC"/>
+          <path d="M646 105 L614 105" marker-end="url(#b7bAr)"/>
+          <rect x="650" y="50" width="190" height="110" rx="10" transform="rotate(-0.5 745 105)" fill="url(#b7bHc)"/>
+          <rect x="40" y="186" width="250" height="40" rx="8" transform="rotate(0.4 165 206)" fill="#EAF7FD"/>
+          <rect x="310" y="186" width="250" height="40" rx="8" transform="rotate(-0.4 435 206)" fill="#EAF7FD"/>
+          <rect x="580" y="186" width="260" height="40" rx="8" transform="rotate(0.3 710 206)" fill="#EAF7FD"/>
+        </g>
+
+        <text class="b7bM" x="62" y="76">session = Session.builder</text>
+        <text class="b7bM" x="62" y="107">.config('local_testing', True)</text>
+        <text class="b7bM" x="62" y="138">.create()</text>
+        <text class="b7bL" x="424" y="82">Emulator on the laptop</text>
+        <text class="b7bS" x="424" y="102">creates and operates on</text>
+        <text class="b7bS" x="424" y="118">DataFrames locally</text>
+        <text class="b7bS" x="424" y="140">filter, group_by, agg, sort</text>
+        <text class="b7bL" x="664" y="82">Constructed rows</text>
+        <text class="b7bS" x="664" y="102">5 REVIEWS rows</text>
+        <text class="b7bS" x="664" y="118">in Python lists</text>
+        <text class="b7bL" x="54" y="211">no warehouse to wake</text>
+        <text class="b7bL" x="324" y="211">no credits, no bill</text>
+        <text class="b7bL" x="594" y="211">no SQL passthrough (reported)</text>
+        <text class="b7bN" x="40" y="250">snowflake-snowpark-python 1.59.0 on Python 3.11.11, run 7 December 2026.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - one orange config line turns a Snowflake session into a laptop emulator</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>An emulator, not Snowflake<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The page's purpose line: "This topic explains how to test your code locally when working with the Snowpark Python library." The library itself is on PyPI as snowflake-snowpark-python; the latest release on 7 December 2026 was 1.59.0, released 1 December 2026, and it "Requires: Python &lt;3.15, &gt;=3.10". The pin from builder session 1 installs it with its pandas extra, and that install is what ran tonight's real output. A separate localtest install extra and the fact that <code>Session.sql</code> is not supported in local mode are reported from a search summary of the same page, not read at source; treat both as things to check.</p>
+        <p>Use the emulator for what it is good at: unit tests of DataFrame logic, fast feedback while you write, and running in places with no credentials, like a CI job. Use the real warehouse for anything about performance, cost, permissions or policies.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>What does not carry over<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Three things are missing locally by construction. No warehouse: the emulator never resumes anything, so it tells you nothing about the 60-second minimum or a size choice. No billing: a script that is free locally can be expensive on DS_WH if it triggers many actions. No SQL passthrough: as reported, raw SQL through Session.sql does not run in local mode, so code that mixes SQL strings and DataFrames needs a real session to test. And no governance: the masking and row access policies of builder session 6 live in Snowflake, so a local test can never show what ANALYST would see.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The tests that never needed an account.</strong> A team's review-scoring code was tested only by hand in a shared worksheet, so nobody refactored it. They move the DataFrame logic behind a function, test it in local testing mode on every commit with a few constructed rows, and keep one nightly run against a real warehouse. The story is constructed.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers Notebooks and Snowpark-optimized warehouses</span>
+      <h2>Where notebooks live now, and the warehouse they may want</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">"Snowflake Notebooks is a unified development interface in Snowsight", and it has just been renamed underneath its users. The Notebooks page says "The original Snowflake Notebooks have been renamed to Legacy Notebooks", and "Notebooks in Workspaces is the next generation of Snowflake Notebooks". If a tutorial says "create a notebook", check which one it means.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 266" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Legacy Notebooks, the original Snowflake Notebooks renamed, point to Notebooks in Workspaces, highlighted, the next generation, to which Snowflake will migrate all users over the next few quarters. The Notebooks page describes two runtimes: the Warehouse Runtime, the fastest way to start, and the Container Runtime, a more flexible environment. On the right, DS_WH tonight is an X-Small standard warehouse; Snowpark-optimized at MEMORY_16X starts at Medium, 6 credits an hour.">
+        <defs>
+          <filter id="b7cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="103" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="b7cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b7cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b7cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b7cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b7cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b7cI { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+        </style>
+
+        <text class="b7cH" x="40" y="26">NOTEBOOKS: A NEW HOME, TWO RUNTIMES, ONE WAREHOUSE CHOICE</text>
+
+        <g filter="url(#b7cSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="56" width="230" height="70" rx="10" transform="rotate(-0.6 155 91)" fill="#FFFFFF"/>
+          <path d="M274 91 L326 91" marker-end="url(#b7cAr)"/>
+          <rect x="330" y="46" width="250" height="90" rx="10" transform="rotate(0.5 455 91)" fill="#FF9F36"/>
+          <rect x="620" y="46" width="220" height="90" rx="10" transform="rotate(-0.5 730 91)" fill="#FFFFFF"/>
+          <rect x="330" y="166" width="250" height="60" rx="10" transform="rotate(-0.4 455 196)" fill="#DDF3FC"/>
+          <rect x="600" y="166" width="240" height="60" rx="10" transform="rotate(0.4 720 196)" fill="#EAF7FD"/>
+        </g>
+
+        <text class="b7cL" x="54" y="82">Legacy Notebooks</text>
+        <text class="b7cS" x="54" y="100">the original Snowflake</text>
+        <text class="b7cS" x="54" y="116">Notebooks, renamed</text>
+        <text class="b7cL" x="344" y="70">Notebooks in Workspaces</text>
+        <text class="b7cI" x="344" y="88">the next generation;</text>
+        <text class="b7cI" x="344" y="104">all users migrate to it</text>
+        <text class="b7cI" x="344" y="120">over the next few quarters</text>
+        <text class="b7cL" x="634" y="70">DS_WH tonight</text>
+        <text class="b7cS" x="634" y="88">X-Small, standard</text>
+        <text class="b7cS" x="634" y="104">Snowpark-optimized 16X:</text>
+        <text class="b7cS" x="634" y="120">from Medium, 6 credits/hour</text>
+        <text class="b7cL" x="40" y="192">Runtimes the</text>
+        <text class="b7cL" x="40" y="208">Notebooks page describes</text>
+        <text class="b7cL" x="344" y="190">Warehouse Runtime</text>
+        <text class="b7cS" x="344" y="210">the fastest way to start</text>
+        <text class="b7cL" x="614" y="190">Container Runtime</text>
+        <text class="b7cS" x="614" y="210">a more flexible environment</text>
+        <text class="b7cN" x="40" y="254">Names as read on the Snowflake Notebooks page, 7 December 2026; rates from Table 1(c). Re-verify.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - open the orange one for new work; the Legacy box is where old links lead</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Notebooks, renamed<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Two sentences from the Notebooks page carry the change: "The original Snowflake Notebooks have been renamed to Legacy Notebooks." and "Snowflake will migrate all users to Notebooks in Workspaces over the next few quarters." So new work goes in Notebooks in Workspaces, and anything you find under the old name is Legacy Notebooks until it moves.</p>
+        <p>The page describes two runtimes. "The Warehouse Runtime offers the fastest way to start, with a familiar and generally available warehouse environment." "The Container Runtime provides a more flexible environment that can support many different types of workloads". For tonight the code is a script on your laptop, not a notebook, so nothing depends on menus that move; the same Snowpark lines paste into a notebook cell. This area moves fast: re-verify before delivery.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>When you need Snowpark-optimized<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>"The default configuration for a Snowpark-optimized warehouse provides 16x memory per node compared to a standard warehouse", and "Snowpark-optimized warehouses are recommended for running Snowpark workloads such as code that has large memory requirements", with ML training in a stored procedure as the page's example. Tonight's work is a GROUP BY pushed down as SQL, which a standard warehouse runs fine.</p>
+        <p>The price is in the Service Consumption Table, Table 1(c), effective 3 December 2026: MEMORY_16X, the default constraint, starts at Medium at 6.00 credits an hour, against 4 for a standard Gen1 Medium; MEMORY_1X runs from X-Small at 1.00. At 3.00 USD per Enterprise credit a Medium MEMORY_16X hour is 18 USD (derived). "The default size for Snowpark-optimized warehouses is MEDIUM", and "Initial creation and resumption of a Snowpark-optimized virtual warehouse might take longer than standard warehouses." Re-verify rates before delivery.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The tutorial that opened the wrong notebook.</strong> A new data scientist follows a bookmarked walkthrough, builds in a Legacy Notebook because that is what the screenshots show, and a quarter later is asked to move it. Checking the Notebooks page first would have put the work in Notebooks in Workspaces from day one. The story is constructed; the rename is quoted from the page.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>The review summary, on the laptop and then on DS_WH</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">Eight steps. Steps 1 to 4 run on your laptop with no account: they really ran, and step 4 is the real output. Steps 5 to 8 need your trial: the SQL and Python are shown, and the replies are described from the five constructed rows, not copied. Your password never appears on this page or in your script; it comes from an environment variable you set in your own shell.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 196" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five boxes in a row, the build-along: the virtual environment from builder session 1; the local run in the emulator, real output; DS_WH as an X-Small standard warehouse and the REVIEWS table with the same five constructed rows; the same DataFrame code on DS_WH, highlighted, with the pushed-down SQL read from the query history; and suspend DS_WH. Below, the budget: about 0.178 credits.">
+        <defs>
+          <filter id="b7dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="107" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="b7dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b7dH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b7dL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b7dS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b7dN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b7dI { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+        </style>
+
+        <text class="b7dH" x="40" y="26">SAME CODE, TWO SESSIONS</text>
+
+        <g filter="url(#b7dSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="44" width="140" height="80" rx="10" transform="rotate(-1 110 84)" fill="#EAF7FD"/>
+          <path d="M184 84 L202 84" marker-end="url(#b7dAr)"/>
+          <rect x="206" y="44" width="140" height="80" rx="10" transform="rotate(0.8 276 84)" fill="#DDF3FC"/>
+          <path d="M350 84 L368 84" marker-end="url(#b7dAr)"/>
+          <rect x="372" y="44" width="140" height="80" rx="10" transform="rotate(-0.6 442 84)" fill="#DDF3FC"/>
+          <path d="M516 84 L534 84" marker-end="url(#b7dAr)"/>
+          <rect x="538" y="44" width="140" height="80" rx="10" transform="rotate(0.9 608 84)" fill="#FF9F36"/>
+          <path d="M682 84 L700 84" marker-end="url(#b7dAr)"/>
+          <rect x="704" y="44" width="136" height="80" rx="10" transform="rotate(-0.8 772 84)" fill="#EAF7FD"/>
+        </g>
+
+        <text class="b7dL" x="52" y="72">VENV</text>
+        <text class="b7dS" x="52" y="90">pins from</text>
+        <text class="b7dS" x="52" y="106">session 1</text>
+        <text class="b7dL" x="218" y="72">LOCAL RUN</text>
+        <text class="b7dS" x="218" y="90">emulator,</text>
+        <text class="b7dS" x="218" y="106">real output</text>
+        <text class="b7dL" x="384" y="72">DS_WH + REVIEWS</text>
+        <text class="b7dS" x="384" y="90">X-Small standard,</text>
+        <text class="b7dS" x="384" y="106">same 5 rows</text>
+        <text class="b7dL" x="550" y="72">SAME CODE</text>
+        <text class="b7dI" x="550" y="90">on DS_WH, then</text>
+        <text class="b7dI" x="550" y="106">read the SQL</text>
+        <text class="b7dL" x="716" y="72">SUSPEND</text>
+        <text class="b7dS" x="716" y="90">DS_WH</text>
+        <text class="b7dS" x="716" y="106">by hand</text>
+        <text class="b7dN" x="40" y="164">Budget for the Snowflake half and its checks: about 0.178 credits (Gen1 X-Small), computed, not guessed.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange box is the moment your Python becomes one SQL statement</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Use the environment from builder session 1.</strong> If you deleted it, these two lines rebuild it with the same pins.</p>
+        <div class="prompt-box good"><span class="label">★ Step 1 · setup from builder session 1</span>python -m venv .venv &amp;&amp; . .venv/bin/activate
+pip install duckdb==2.0.1 "snowflake-snowpark-python[pandas]==1.59.0"</div>
+      </div>
+      <div class="step">
+        <p><strong>Save the script, part 1: a local session and five constructed reviews.</strong> Save steps 2 and 3 together as <code>b7_snowpark_local.py</code>; nothing in it touches an account.</p>
+        <div class="prompt-box good"><span class="label">★ Step 2 · b7_snowpark_local.py, part 1 (runs on your laptop, no account)</span>"""Builder session 7, run locally: a Snowpark Python DataFrame in the local testing framework.
+Session.builder.config("local_testing", True) is Snowflake's documented emulator; nothing here touches an
+account. The REVIEWS rows are constructed Quillbank Outfitters product reviews."""
+import snowflake.snowpark as sp
+from snowflake.snowpark import Session
+from snowflake.snowpark.functions import col, avg, count
+
+print("snowflake-snowpark-python", sp.__version__)
+session = Session.builder.config("local_testing", True).create()
+reviews = session.create_dataframe(
+    [["TENT-R2", 5, "Pitched in four minutes in the rain."],
+     ["TENT-R2", 4, "Roomy, a little heavy."],
+     ["BOOT-TL", 2, "Soles wore through by month two."],
+     ["BOOT-TL", 3, "Comfortable, runs small."],
+     ["STAKE-AL", 5, "Light and they do not bend."]],
+    schema=["SKU", "STARS", "BODY"])</div>
+      </div>
+      <div class="step">
+        <p><strong>Part 2: the lazy plan and two actions.</strong> The chain builds the plan; each collect() is an action.</p>
+        <div class="prompt-box good"><span class="label">★ Step 3 · b7_snowpark_local.py, part 2</span># Lazy: nothing runs until an action such as show() or collect().
+summary = (reviews.filter(col("STARS") &gt;= 1)
+           .group_by("SKU")
+           .agg(avg("STARS").alias("AVG_STARS"), count("BODY").alias("N_REVIEWS"))
+           .sort(col("AVG_STARS")))
+for row in summary.collect():
+    print(row["SKU"], round(float(row["AVG_STARS"]), 2), row["N_REVIEWS"])
+low = summary.filter(col("AVG_STARS") &lt; 3).select("SKU").collect()
+print("needs attention:", [r["SKU"] for r in low])
+session.close()</div>
+      </div>
+      <div class="step">
+        <p><strong>Run it.</strong> This is what it printed on Python 3.11.11 on 7 December 2026. The averages follow from the five rows: BOOT-TL (2 + 3) / 2, TENT-R2 (5 + 4) / 2.</p>
+        <div class="prompt-box good"><span class="label">★ Step 4 · python b7_snowpark_local.py (real output)</span>snowflake-snowpark-python 1.59.0
+BOOT-TL 2.5 2
+TENT-R2 4.5 2
+STAKE-AL 5.0 1
+needs attention: ['BOOT-TL']</div>
+      </div>
+      <div class="step">
+        <p><strong>In your trial worksheet, make DS_WH and the REVIEWS table.</strong> DS_WH is a standard X-Small here, not Snowpark-optimized, for the reason in the budget box. The five rows are the same constructed reviews, so the two runs can be compared line by line. DATA_SCIENTIST reads ANALYTICS.SALES through ANALYST, which it holds in the session 4 hierarchy.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 5</span>USE ROLE SYSADMIN;
+CREATE WAREHOUSE IF NOT EXISTS DS_WH
+  WAREHOUSE_TYPE = 'STANDARD'
+  WAREHOUSE_SIZE = 'XSMALL'
+  AUTO_SUSPEND = 60
+  AUTO_RESUME = TRUE
+  INITIALLY_SUSPENDED = TRUE;
+GRANT USAGE ON WAREHOUSE DS_WH TO ROLE DATA_SCIENTIST;
+USE WAREHOUSE DS_WH;
+
+CREATE TABLE IF NOT EXISTS ANALYTICS.SALES.REVIEWS (SKU VARCHAR, STARS NUMBER, BODY VARCHAR);
+INSERT INTO ANALYTICS.SALES.REVIEWS VALUES
+  ('TENT-R2', 5, 'Pitched in four minutes in the rain.'),
+  ('TENT-R2', 4, 'Roomy, a little heavy.'),
+  ('BOOT-TL', 2, 'Soles wore through by month two.'),
+  ('BOOT-TL', 3, 'Comfortable, runs small.'),
+  ('STAKE-AL', 5, 'Light and they do not bend.');
+GRANT USAGE ON DATABASE ANALYTICS TO ROLE ANALYST;
+GRANT USAGE ON SCHEMA ANALYTICS.SALES TO ROLE ANALYST;
+GRANT SELECT ON TABLE ANALYTICS.SALES.REVIEWS TO ROLE ANALYST;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>A success status for the warehouse and each grant; the INSERT reports 5 rows inserted.
+SHOW WAREHOUSES LIKE 'DS_WH' shows one row: state SUSPENDED, size X-Small, type STANDARD.</div>
+      </div>
+      <div class="step">
+        <p><strong>Point the same DataFrame at Snowflake.</strong> Set SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER and SNOWFLAKE_PASSWORD in your own shell first; the script reads them and never prints them. Only the session changes: <code>session.table</code> replaces the constructed list, and the query history records what the action sent.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it on your laptop against your trial · step 6</span>import os
+from snowflake.snowpark import Session
+from snowflake.snowpark.functions import col, avg, count
+
+params = {
+    "account": os.environ["SNOWFLAKE_ACCOUNT"],
+    "user": os.environ["SNOWFLAKE_USER"],
+    "password": os.environ["SNOWFLAKE_PASSWORD"],
+    "role": "DATA_SCIENTIST",
+    "warehouse": "DS_WH",
+    "database": "ANALYTICS",
+    "schema": "SALES",
+}
+session = Session.builder.configs(params).create()
+reviews = session.table("REVIEWS")
+summary = (reviews.filter(col("STARS") &gt;= 1)
+           .group_by("SKU")
+           .agg(avg("STARS").alias("AVG_STARS"), count("BODY").alias("N_REVIEWS"))
+           .sort(col("AVG_STARS")))
+with session.query_history() as history:
+    rows = summary.collect()
+for row in rows:
+    print(row["SKU"], round(float(row["AVG_STARS"]), 2), row["N_REVIEWS"])
+for q in history.queries:
+    print(q.query_id, q.sql_text[:200])
+session.close()</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>The three summary lines match step 4, because the five rows are the same:
+BOOT-TL 2.5 2, then TENT-R2 4.5 2, then STAKE-AL 5.0 1.
+Then one or more query records: an id of your own and the start of a single SELECT that
+groups by SKU and orders by the average. Snowpark writes longer SQL than you would; the
+GROUP BY is in it, which is the point: the work ran on DS_WH, not in Python.</div>
+      </div>
+      <div class="step">
+        <p><strong>Find the same statement in Snowsight.</strong> The query history in Snowsight lists every statement by warehouse and role. Filter to DS_WH and DATA_SCIENTIST and open the one whose text matches step 6; its query profile is the one you learned to read in builder session 3.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 7</span>USE DATABASE ANALYTICS;
+SELECT QUERY_ID, ROLE_NAME, WAREHOUSE_NAME, LEFT(QUERY_TEXT, 120) AS QUERY_START
+FROM TABLE(INFORMATION_SCHEMA.QUERY_HISTORY())
+WHERE WAREHOUSE_NAME = 'DS_WH'
+ORDER BY START_TIME DESC
+LIMIT 5;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>Up to 5 rows, newest first. One of them carries the query id printed in step 6, role
+DATA_SCIENTIST, warehouse DS_WH, and the start of the same SELECT. Ids and times are yours.</div>
+      </div>
+      <div class="step">
+        <p><strong>Stop the meter.</strong> Auto-suspend would stop DS_WH within about a minute; suspending by hand is the habit.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 8</span>ALTER WAREHOUSE DS_WH SUSPEND;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>A success status. SHOW WAREHOUSES LIKE 'DS_WH' then reads SUSPENDED.</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ Pulling the whole table to the laptop before filtering</span>pdf = session.table("REVIEWS").to_pandas()   # every row and every BODY crosses the network
+summary = pdf[pdf.STARS &gt;= 1].groupby("SKU").STARS.mean()
+# The filter and the GROUP BY now run in your laptop's memory, not on DS_WH.
+# Five rows are fine; Quillbank's real review table would not be.</div>
+
+    <div class="callout tip">
+      <p><strong>Develop locally, prove it on the warehouse once.</strong> Write and test the DataFrame logic in local testing mode, where every run is free, then run it once against DS_WH and read the SQL it sent. If the pushed-down statement does not contain the filter or the GROUP BY you expected, fix the Python before it ever meets a large table.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 8</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Break it locally.</strong> Misspell STARS in step 3 and run the local script. Note which line the error points to: the chain or the collect().</li>
+      <li><strong>Count the actions.</strong> Step 3 has two collect() calls. Add a show() and predict how many statements a real session would send, then check with the query history in step 6.</li>
+      <li><strong>Open Notebooks in Workspaces.</strong> Create a notebook there, paste the summary lines from step 6 into a cell using the notebook's own session, and note which runtime it offers you.</li>
+      <li><strong>Price a Snowpark-optimized hour.</strong> Using Table 1(c), write down what one hour of a Medium MEMORY_16X DS_WH would cost at 3.00 USD per credit, and one sentence on which Quillbank workload would justify it.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and builder session 7 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">1 · You chain <code>filter</code>, <code>group_by</code> and <code>agg</code> on a Snowpark DataFrame over a large table. When does Snowpark send SQL to the warehouse?</p>
+      <button class="qopt" type="button">A · At each method call, one statement per step</button>
+      <button class="qopt" type="button">B · When the session is created</button>
+      <button class="qopt" type="button">C · Never; Snowpark runs the work in Python</button>
+      <button class="qopt" type="button">D · When an action such as collect() or show() is called</button>
+      <p class="qwhy">"A DataFrame represents a relational dataset that is evaluated lazily: it only executes when a specific action is triggered." The action "sends the corresponding SQL statement to the server for execution."</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">2 · What is Snowpark's local testing mode?</p>
+      <button class="qopt" type="button">A · An emulator that creates and operates on Snowpark DataFrames locally, with no account</button>
+      <button class="qopt" type="button">B · A free X-Small warehouse that trials include</button>
+      <button class="qopt" type="button">C · A cache of your last real query results</button>
+      <button class="qopt" type="button">D · A notebook runtime in Snowsight</button>
+      <p class="qwhy">The Local testing framework page: it "is an emulator that allows you to create and operate on Snowpark Python DataFrames locally". Tonight's step 4 ran with no account at all.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">3 · A colleague says "open it in Snowflake Notebooks". What are the original Snowflake Notebooks called now?</p>
+      <button class="qopt" type="button">A · Snowpark Notebooks</button>
+      <button class="qopt" type="button">B · Notebooks in Workspaces</button>
+      <button class="qopt" type="button">C · Legacy Notebooks</button>
+      <button class="qopt" type="button">D · Container Runtime</button>
+      <p class="qwhy">"The original Snowflake Notebooks have been renamed to Legacy Notebooks." Notebooks in Workspaces is the successor; Container Runtime is a runtime, not a product name.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Snowpark Python DataFrames, lazy evaluation, actions</span><span class="note">Working with DataFrames in Snowpark Python; Snowpark Developer Guide for Python, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Local testing framework, the emulator and its config line</span><span class="note">Local testing framework, docs.snowflake.com, read 7 December 2026; Session.sql and the install extra as reported</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">snowflake-snowpark-python 1.59.0, Python 3.10 to 3.14</span><span class="note">snowflake-snowpark-python, pypi.org, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Snowflake Notebooks, Legacy Notebooks, Notebooks in Workspaces, runtimes</span><span class="note">Snowflake Notebooks, docs.snowflake.com, read 7 December 2026; re-verify before delivery</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Snowpark-optimized warehouses, 16x memory, MEMORY_16X from Medium</span><span class="note">Snowpark-optimized warehouses; CREATE WAREHOUSE, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Snowpark-optimized credit rates</span><span class="note">Snowflake Service Consumption Table, Table 1(c), effective 3 December 2026, read 7 December 2026; re-verify before delivery</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">The local run</span><span class="note">Real output in the emulator, Python 3.11.11; an emulator, not Snowflake</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Builder session 7 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Lazy</b><span>Transformations build a plan. Actions (collect, show) send SQL and bill.</span></div>
+      <div class="cheat-item"><b>Push down</b><span>Filter and group in Snowpark, not in pandas. Only results travel back.</span></div>
+      <div class="cheat-item"><b>Local testing</b><span>Session.builder.config('local_testing', True).create(). An emulator; no account, no bill.</span></div>
+      <div class="cheat-item"><b>The package</b><span>snowflake-snowpark-python 1.59.0, Python 3.10 up to 3.14.</span></div>
+      <div class="cheat-item"><b>Notebooks</b><span>Original = Legacy Notebooks. New work: Notebooks in Workspaces.</span></div>
+      <div class="cheat-item"><b>Snowpark-optimized</b><span>16x memory. MEMORY_16X starts at Medium, 6 credits an hour.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>The capstone. Session 8 puts the credits meter and the role resolver on one bench, so you can break Snowflake's rules one at a time and watch the bill and the grants change, then runs AI_COMPLETE over Quillbank's reviews and shares the result.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Builder session 7 of 8 · learn-snowflake-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="b6-masking-row-access-and-recovery.html">← Prev: Masking, row access and recovery</a> &nbsp;·&nbsp; <a href="b8-the-credits-and-roles-bench.html">Next: The credits and roles bench →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>

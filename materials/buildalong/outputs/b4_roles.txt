@@ -1,0 +1,7 @@
+c01 ava as ANALYST SELECT ANALYTICS.SALES.PRODUCTS -> allow | schema-level future grant FG1 plus the USAGE chain
+c10 ava as ANALYST SELECT RAW.ORDERS.ORDER_LINES -> deny | SELECT granted, USAGE on RAW and RAW.ORDERS never granted
+c12 dee as FINANCE_ANALYST SELECT ANALYTICS.SALES.PRODUCTS -> deny | FG1 on the schema makes FG2 ignored there
+c17 ben as TRANSFORMER GRANT SELECT ANALYTICS.FINANCE.ORDER_LINES -> deny | TRANSFORMER owns the table, but the schema is managed access
+c21 ben as TRANSFORMER CREATE TABLE RAW.ORDERS -> deny | secondary LOADER owns RAW.ORDERS, but CREATE uses the primary role only
+c34 chen as DATA_SCIENTIST SELECT RAW.WEB.EVENTS -> deny | FG3 came after EVENTS was created; existing tables need GRANT ... ON ALL
+all cases: 38 of 38 match the documented rules

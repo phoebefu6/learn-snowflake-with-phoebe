@@ -1,0 +1,4 @@
+refresh every  1 min: 1440 refreshes, 23.992 credits a day,  86.7% billed idle
+refresh every  5 min:  288 refreshes,  5.440 credits a day,  88.2% billed idle
+refresh every 15 min:   96 refreshes,  1.813 credits a day,  88.2% billed idle
+refresh every 60 min:   24 refreshes,  0.453 credits a day,  88.2% billed idle

@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Builder session 8 of 8. The capstone bench: a credits meter that prices a constructed Quillbank day under Snowflake's documented billing rules, and a role and grant resolver that checks 38 access requests against Snowflake's documented role model, each with an anti-lever and three break buttons. Then an AI function over product reviews and a secure share of the result.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="The credits and roles bench - learn snowflake with phoebe">
+<meta property="og:description" content="Builder session 8 of 8. Auto-suspend 600 to 60 seconds takes the constructed day from 16.972 to 13.073 credits; never suspending costs 145.386. Granting ACCOUNTADMIN to one analyst takes her from 7 privileges to 45.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/courses/b8-the-credits-and-roles-bench.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The credits and roles bench - learn snowflake with phoebe">
+<meta name="twitter:description" content="Builder session 8 of 8. Two engines that follow Snowflake's documented rules, each with an anti-lever and three break buttons.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Builder session 8 · The credits and roles bench - learn snowflake with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=1">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-snowflake-with-phoebe</a> / Builder session 8 of 8</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Snowflake with Phoebe · Builder track · Session 8 of 8</div>
+    <h1>The credits and roles <span class="accent">bench</span></h1>
+    <p class="sub">Two engines, one constructed company. The credits meter replays a whole Quillbank Outfitters day of 2,130 queries under Snowflake's documented billing rules and prices every warehouse choice. The role and grant resolver asks 38 access requests of Quillbank's role model and shows the path behind every verdict. Each engine has an anti-lever that looks helpful and is not, and three break buttons that switch off one documented rule so you can watch the answers go wrong. Then the capstone: an AI function over product reviews, shared with suppliers without copying a row.</p>
+    <div class="chip-row">
+      <span class="chip level">🔴 Capstone</span>
+      <span class="chip audience">Data engineers, analytics engineers, platform builders</span>
+      <span class="chip audience">Clicking tonight, SQL for the capstone</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:2">3-10 · What the engines follow</span>
+      <span class="a3" style="flex:6">10-38 · Credits, then roles, then the capstone</span>
+      <span class="a4" style="flex:1">38-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">A bench is a fixed set of inputs and a fixed question, so that when two choices give two answers the only thing that differed was the choice. The credits half asks what one constructed Quillbank day costs under seven warehouse setups. The roles half asks 38 constructed requests, each with the verdict Snowflake's documented rules say it must get. Every number and verdict is computed in this page by two engines; the same engines written again in Python agree on every value. What we had to model because Snowflake does not publish it, such as how long a quiet extra cluster lingers, is labelled on the widget.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">computed = the engine in this page, on the data shown</span>
+      <span class="pill">modelled = our stated model where Snowflake publishes no detail</span>
+    </div>
+
+    <div class="sf-budget">
+      <span class="sf-budget-k">Credit budget for this session · computed by the course's credits engine</span>
+      <span class="sf-budget-n">about 0.163 credits</span>
+      <p>The bench runs in your browser and costs nothing. The capstone's 10 or so queries on an X-Small warehouse with auto-suspend at 60 seconds come to about 0.163 credits at Gen1 rates (about 0.49 USD at 3.00 USD per Enterprise credit, AWS US East), or about 0.219 on Gen2. The AI function is billed separately by tokens and is not in this number. Re-verify prices before delivery.</p>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> A warehouse plan you can defend in numbers: on the constructed day, cutting auto-suspend from 600 to 60 seconds takes the bill from 16.972 to 13.073 credits, while never suspending costs 145.386. A role model you can trust because you watched it fail when broken: granting ACCOUNTADMIN to one analyst opens the table she asked for and takes her from 7 privileges to 45. And a shared summary of product reviews your suppliers can query in their own account.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers the billing rules the credits meter follows</span>
+      <h2>Five documented rules, one modelled gap</h2>
+      <span class="tag concept">4 min live</span>
+    </div>
+    <p class="lede">The meter is a second-by-second replay of query arrivals against warehouses. It follows five rules read at docs.snowflake.com on 7 December 2026: credits per hour double with each size, from 1 at X-Small; billing is "per-second billing (with a 60-second minimum each time the warehouse starts)"; an idle warehouse keeps billing until auto-suspend fires; a multi-cluster warehouse is billed per running cluster; and cloud services are billed only on the part above 10% of the day's warehouse credits. Each query also uses a share of a cluster: Snowflake's MAX_CONCURRENCY_LEVEL parameter defaults to 8, so the meter runs up to 8 queries per cluster and queues the rest.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One warehouse over time. A query arrives and the warehouse starts; the first 60 seconds are billed even if the query takes 10. More queries run, billed per second. After the last query the warehouse idles, still billed, until the auto-suspend timer fires, highlighted. Then it is suspended and billed nothing until the next query resumes it, which starts another 60-second minimum. Below, a multi-cluster lane: a second cluster starts when queries queue and is billed only while it runs.">
+        <defs>
+          <filter id="b8aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="61" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="b8aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="b8aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b8aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b8aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b8aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b8aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="b8aH" x="40" y="26">WHAT ONE WAREHOUSE IS BILLED FOR, SECOND BY SECOND</text>
+
+        <g filter="url(#b8aSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M150 92 L840 92 M150 182 L840 182"/>
+          <rect x="160" y="62" width="84" height="30" rx="6" fill="#29B5E8"/>
+          <rect x="244" y="62" width="150" height="30" rx="6" fill="#DDF3FC"/>
+          <rect x="394" y="62" width="170" height="30" rx="6" fill="url(#b8aHc)"/>
+          <rect x="394" y="62" width="170" height="30" rx="6" fill="#FF9F36" opacity=".55"/>
+          <rect x="690" y="62" width="84" height="30" rx="6" fill="#29B5E8"/>
+          <path d="M160 116 L160 100 M394 116 L394 100 M564 116 L564 100 M690 116 L690 100"/>
+          <rect x="260" y="152" width="110" height="30" rx="6" fill="#DDF3FC"/>
+        </g>
+
+        <text class="b8aL" x="40" y="82">CLUSTER 1</text>
+        <text class="b8aL" x="40" y="172">CLUSTER 2</text>
+        <text class="b8aS" x="40" y="194">multi-cluster only</text>
+        <text class="b8aS" x="152" y="132">start: 60 s minimum</text>
+        <text class="b8aS" x="284" y="56">queries, per second</text>
+        <text class="b8aL" x="404" y="132">idle until auto-suspend</text>
+        <text class="b8aS" x="580" y="80">suspended: 0</text>
+        <text class="b8aS" x="660" y="132">resume: a new minimum</text>
+        <text class="b8aS" x="262" y="208">starts when queries queue; billed while it runs</text>
+        <text class="b8aN" x="40" y="248">Cloud services are billed only above 10% of the day's warehouse credits. Not to scale.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange stretch is what auto-suspend controls</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>What is modelled, and why<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Snowflake's multi-cluster page describes the two scaling policies in words: Standard favours starting clusters, Economy favours keeping running clusters busy. The exact timings the old documentation gave were removed from the current page, so the meter states its own: under Standard, an extra cluster starts as soon as a query queues and shuts after 120 quiet seconds; under Economy, one starts only when the queued work would keep it busy for at least 6 minutes. Query runtimes on bigger sizes follow a stated split between work that parallelises and work that does not. Those three numbers are labelled "modelled" on the widget. Gen2 rates are in the custom plan menu; Gen2 speed gains are not modelled.</p>
+        <p>The workload is constructed: a nightly batch chain from 02:00, 48 loads, 60 ad hoc queries and 2,010 dashboard queries with a Monday-morning peak of 30 a minute. Prices are the Enterprise on-demand rate for AWS US East, 3.00 USD per credit, from the Service Consumption Table effective 3 December 2026.</p>
+      </div>
+    </details>
+  </section>
+
+  <section class="section" id="bench">
+    <div class="section-kicker">
+      <span class="klabel">Build-along · the credits half</span>
+      <h2>Price the day, then break the rules</h2>
+      <span class="tag demo">★ 12 min · the main event, part one</span>
+    </div>
+    <p class="lede">The meter opens on the first rung: one X-Small warehouse for everything with the CREATE WAREHOUSE default of 600 seconds. Click down the ladder: auto-suspend at 60 seconds, the batch moved to its own Medium warehouse, the dashboards on their own multi-cluster warehouse, then Economy scaling. Read two numbers on each rung, the credits and the dashboard wait. Then click the two anti-levers and the three break buttons, and read how many rungs each one changes.</p>
+
+    <div id="sf-credits-bench"></div>
+
+    <div class="callout tip">
+      <p><strong>Read the anti-lever as two numbers.</strong> Sizing TRANSFORM_WH up to 4X-Large cuts the batch from 1,669 to 337 seconds, and its credits go from 1.921 to 14.116. The size sweep shows why: 3X-Large already finishes in 382 seconds for 7.858 credits. Past the point where the serial part dominates, each doubling buys seconds and costs credits.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers the access rules the resolver follows</span>
+      <h2>A path from the user to the privilege, or the missing link</h2>
+      <span class="tag concept">4 min live</span>
+    </div>
+    <p class="lede">The resolver starts from Snowflake's default: no access unless a grant allows it. Privileges go to roles, and roles to users and to other roles; a role holds every privilege of the roles granted to it, all the way down, and PUBLIC is in every role. Reading a table needs SELECT on it plus "USAGE or any other privilege" on its database and schema, and a query needs USAGE on a warehouse. The owner holds every privilege on its object. Secondary roles count for everything except creating objects: "Authorization to execute CREATE &lt;object&gt; statements comes from the primary role only." Future grants reach only objects created after them, and a schema-level future grant makes the database-level one "ignored" in that schema. In a managed access schema, "object owners lose the ability to make grant decisions".</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Quillbank's constructed role hierarchy. ACCOUNTADMIN at the top holds SYSADMIN and SECURITYADMIN; SECURITYADMIN holds USERADMIN. SYSADMIN holds LOADER, TRANSFORMER, DATA_SCIENTIST, FINANCE_ANALYST and SUPPLIER_SHARE_ADMIN. TRANSFORMER and DATA_SCIENTIST each hold ANALYST. DATA_SCIENTIST also holds the database role ANALYTICS.SALES_READER. Users: ava holds ANALYST, ben holds LOADER, TRANSFORMER and SYSADMIN, chen holds DATA_SCIENTIST, dee holds FINANCE_ANALYST. A dashed arrow from ACCOUNTADMIN to ava, highlighted, is the anti-lever.">
+        <defs>
+          <filter id="b8bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="67" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="b8bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b8bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b8bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b8bW { font: 700 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .b8bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b8bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="b8bH" x="40" y="24">QUILLBANK'S ROLES (CONSTRUCTED): A ROLE HOLDS EVERYTHING BELOW IT</text>
+
+        <g filter="url(#b8bSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="350" y="38" width="160" height="30" rx="8" fill="#11567F" stroke="#11567F"/>
+          <path d="M400 70 L250 92 M470 70 L620 92"/>
+          <rect x="180" y="94" width="140" height="28" rx="8" fill="#29B5E8"/>
+          <rect x="550" y="94" width="140" height="28" rx="8" fill="#DDF3FC"/>
+          <rect x="560" y="146" width="120" height="26" rx="7" fill="#FFFFFF"/>
+          <path d="M620 124 L620 144"/>
+          <path d="M250 124 L250 136 M60 136 L440 136 M60 136 L60 146 M155 136 L155 146 M250 136 L250 146 M345 136 L345 146 M440 136 L440 146"/>
+          <rect x="16" y="148" width="88" height="26" rx="7" fill="#FFFFFF"/>
+          <rect x="108" y="148" width="96" height="26" rx="7" fill="#FFFFFF"/>
+          <rect x="208" y="148" width="100" height="26" rx="7" fill="#FFFFFF"/>
+          <rect x="312" y="148" width="112" height="26" rx="7" fill="#FFFFFF"/>
+          <rect x="428" y="148" width="108" height="26" rx="7" fill="#FFFFFF"/>
+          <path d="M155 176 L200 204 M258 176 L216 204 M258 176 L320 204"/>
+          <rect x="150" y="206" width="110" height="26" rx="7" fill="#DDF3FC"/>
+          <rect x="272" y="206" width="164" height="26" rx="7" fill="#EAF7FD" stroke-dasharray="5 4"/>
+          <path d="M205 234 L205 252"/>
+          <rect x="166" y="254" width="78" height="26" rx="13" fill="#FFFFFF"/>
+          <path d="M350 53 L8 53 L8 267 L162 267" stroke="#8A4500" stroke-dasharray="7 5" marker-end="url(#b8bAr)"/>
+          <rect x="16" y="182" width="128" height="22" rx="6" transform="rotate(-1 80 193)" fill="#FF9F36"/>
+        </g>
+
+        <text class="b8bW" x="374" y="58">ACCOUNTADMIN</text>
+        <text class="b8bL" x="214" y="113">SYSADMIN</text>
+        <text class="b8bL" x="570" y="113">SECURITYADMIN</text>
+        <text class="b8bL" x="582" y="164">USERADMIN</text>
+        <text class="b8bS" x="26" y="166">LOADER</text>
+        <text class="b8bS" x="114" y="166">TRANSFORMER</text>
+        <text class="b8bS" x="212" y="166">DATA_SCIENTIST</text>
+        <text class="b8bS" x="316" y="166">FINANCE_ANALYST</text>
+        <text class="b8bS" x="432" y="166">SHARE_ADMIN</text>
+        <text class="b8bL" x="174" y="224">ANALYST</text>
+        <text class="b8bS" x="280" y="224">ANALYTICS.SALES_READER</text>
+        <text class="b8bL" x="190" y="272">ava</text>
+        <text class="b8bL" x="24" y="197">anti-lever: to ava</text>
+        <text class="b8bN" x="460" y="250">ben: LOADER, TRANSFORMER, SYSADMIN</text>
+        <text class="b8bN" x="460" y="268">chen: DATA_SCIENTIST · dee: FINANCE_ANALYST</text>
+        <text class="b8bS" x="40" y="292">SHARE_ADMIN is SUPPLIER_SHARE_ADMIN. The dashed box is a database role, active only through DATA_SCIENTIST.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange arrow is the grant that looks like a fix</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Why the expected verdicts can be trusted<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Quillbank is constructed, so no verdict is copied from Snowflake. Each of the 38 cases applies one documented rule, and the rule is quoted beside the case in the table. The engine in this page and its Python twin agree on all 38, and on what each break button does: ignoring inheritance fails 5 cases, skipping the USAGE chain fails 2, and letting secondary roles create objects fails 2. Cases worth reading: c06, where ava cannot create a table even with ACCOUNTADMIN, because creating needs the primary role and hers is ANALYST; c18, where ben grants on a managed access schema only because a secondary role owns it; and c36, where chen cannot switch to a database role directly. Not modelled: network policies, masking and row access policies, org-level roles and column-level privileges.</p>
+      </div>
+    </details>
+  </section>
+
+  <section class="section" id="bench-roles">
+    <div class="section-kicker">
+      <span class="klabel">Build-along · the roles half</span>
+      <h2>Ask as Quillbank, then break the logic</h2>
+      <span class="tag demo">★ 12 min · the main event, part two</span>
+    </div>
+    <p class="lede">The resolver opens on case c03: ava, an analyst, asks to read <code>RAW.ORDERS.CUSTOMERS</code>, which nothing grants her role. Read the verdict and the missing link. Switch on the anti-lever, grant ACCOUNTADMIN to ava, and read both again: the request passes, and the privilege count beside it jumps. Then walk the cases for dee (a managed access schema), ben (three roles, secondary roles on and off) and chen (a database role), and finish with the three break buttons.</p>
+
+    <div id="sf-roles-bench"></div>
+
+    <div class="callout tip">
+      <p><strong>The fix the anti-lever hides.</strong> ava needed one table. The right change is a grant of SELECT on that table to the role whose job needs it, plus USAGE on its database and schema, which is a decision for whoever owns the data, not a role switch. The anti-lever flips 7 of her 10 cases, and c06 stays denied, which shows that ACCOUNTADMIN is a bundle of power, not a fix.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers the capstone: an AI function over governed data, and a secure share</span>
+      <h2>Summarise the reviews, share the summary</h2>
+      <span class="tag concept">10 min</span>
+    </div>
+    <p class="lede">Quillbank's suppliers want to know what customers say about their products, without seeing the customers. Two Snowflake features do it in one session. Cortex AI Functions run language models inside SQL; AI_SUMMARIZE_AGG "Aggregates a text column and returns a summary across multiple rows." Secure Data Sharing hands the result to another account, and "With Secure Data Sharing, no actual data is copied or transferred between accounts." The consumer pays only for the compute it uses to query. These steps are shown, not run: AI functions are off in a trial until a card is added, and a share needs a second account in the same region.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The capstone flow. ANALYTICS.SALES.REVIEWS, constructed review text, goes through AI_SUMMARIZE_AGG grouped by product, billed by tokens, into the table SHARED_SUPPLIERS.WEEKLY.REVIEW_SUMMARY. A secure view over it is granted to the share SUPPLIER_REVIEWS, highlighted, which the supplier's account reads with its own warehouse. No data is copied.">
+        <defs>
+          <filter id="b8cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="71" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <marker id="b8cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .b8cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b8cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b8cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .b8cI { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .b8cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="b8cH" x="40" y="26">FROM REVIEWS TO A SUPPLIER'S QUERY, WITHOUT A COPY</text>
+
+        <g filter="url(#b8cSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="48" width="150" height="70" rx="10" transform="rotate(-1 115 83)" fill="#DDF3FC"/>
+          <path d="M194 83 L214 83" marker-end="url(#b8cAr)"/>
+          <rect x="218" y="48" width="150" height="70" rx="10" transform="rotate(0.8 293 83)" fill="#EAF7FD"/>
+          <path d="M372 83 L392 83" marker-end="url(#b8cAr)"/>
+          <rect x="396" y="48" width="150" height="70" rx="10" transform="rotate(-0.7 471 83)" fill="#DDF3FC"/>
+          <path d="M550 83 L570 83" marker-end="url(#b8cAr)"/>
+          <rect x="574" y="48" width="134" height="70" rx="10" transform="rotate(1 641 83)" fill="#FF9F36"/>
+          <path d="M710 83 L724 83" marker-end="url(#b8cAr)"/>
+          <rect x="728" y="48" width="112" height="70" rx="10" transform="rotate(-0.8 784 83)" fill="#FFFFFF" stroke-dasharray="5 4"/>
+        </g>
+
+        <text class="b8cL" x="52" y="74">REVIEWS</text>
+        <text class="b8cS" x="52" y="92">ANALYTICS.SALES</text>
+        <text class="b8cS" x="52" y="108">constructed text</text>
+        <text class="b8cL" x="230" y="74">AI_SUMMARIZE_AGG</text>
+        <text class="b8cS" x="230" y="92">one summary a product</text>
+        <text class="b8cS" x="230" y="108">billed by tokens</text>
+        <text class="b8cL" x="408" y="74">REVIEW_SUMMARY</text>
+        <text class="b8cS" x="408" y="92">SHARED_SUPPLIERS</text>
+        <text class="b8cS" x="408" y="108">plus a secure view</text>
+        <text class="b8cL" x="586" y="74">SHARE</text>
+        <text class="b8cI" x="586" y="92">SUPPLIER_REVIEWS</text>
+        <text class="b8cI" x="586" y="108">grants, no data</text>
+        <text class="b8cL" x="738" y="74">Supplier</text>
+        <text class="b8cS" x="738" y="92">own account,</text>
+        <text class="b8cS" x="738" y="108">own warehouse</text>
+        <text class="b8cN" x="40" y="160">The share holds grants on objects; the rows stay in Quillbank's storage.</text>
+        <text class="b8cN" x="40" y="182">A direct share works only with accounts in the same region.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange box is the only thing the supplier is given</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>Summarise the reviews into the sharing database.</strong> Writing the result into SHARED_SUPPLIERS keeps the share to one database. The role needs the USE AI FUNCTIONS account privilege and one of the CORTEX_USER or AI_FUNCTIONS_USER database roles; by default CORTEX_USER is granted to PUBLIC.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet (AI needs a card on file) · step 1</span>USE ROLE SYSADMIN;
+USE WAREHOUSE LEARN_WH;
+CREATE SCHEMA IF NOT EXISTS SHARED_SUPPLIERS.WEEKLY;
+
+CREATE OR REPLACE TABLE SHARED_SUPPLIERS.WEEKLY.REVIEW_SUMMARY AS
+SELECT PRODUCT_ID,
+       COUNT(*)                       AS REVIEWS,
+       AI_SUMMARIZE_AGG(REVIEW_TEXT)  AS SUMMARY
+FROM ANALYTICS.SALES.REVIEWS
+GROUP BY PRODUCT_ID;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>One row per product: its PRODUCT_ID, the number of reviews, and a short paragraph of summary text.
+The wording is generated, so it differs on every run; no customer column is carried into the table.</div>
+      </div>
+      <div class="step">
+        <p><strong>Put a secure view in front of it.</strong> Shares carry secure views; a plain view needs a share created with secure objects switched off, which is the wrong default to change for a supplier.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 2</span>CREATE OR REPLACE SECURE VIEW SHARED_SUPPLIERS.WEEKLY.REVIEW_SUMMARY_V AS
+SELECT PRODUCT_ID, REVIEWS, SUMMARY
+FROM SHARED_SUPPLIERS.WEEKLY.REVIEW_SUMMARY;</div>
+      </div>
+      <div class="step">
+        <p><strong>Create the share and grant into it.</strong> CREATE SHARE is an account privilege that only ACCOUNTADMIN can grant; Quillbank gives it to SUPPLIER_SHARE_ADMIN. In a trial, use ACCOUNTADMIN for these lines and switch straight back.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 3</span>USE ROLE ACCOUNTADMIN;
+CREATE SHARE SUPPLIER_REVIEWS;
+GRANT USAGE  ON DATABASE SHARED_SUPPLIERS                  TO SHARE SUPPLIER_REVIEWS;
+GRANT USAGE  ON SCHEMA   SHARED_SUPPLIERS.WEEKLY           TO SHARE SUPPLIER_REVIEWS;
+GRANT SELECT ON VIEW     SHARED_SUPPLIERS.WEEKLY.REVIEW_SUMMARY_V TO SHARE SUPPLIER_REVIEWS;
+-- needs a second account in the same region:
+-- ALTER SHARE SUPPLIER_REVIEWS ADD ACCOUNTS = &lt;supplier_org&gt;.&lt;supplier_account&gt;;
+SHOW GRANTS TO SHARE SUPPLIER_REVIEWS;
+USE ROLE SYSADMIN;</div>
+        <div class="prompt-box good"><span class="label">★ Expected, your numbers will differ · the shape of the reply</span>Three grant rows: USAGE on the database, USAGE on the schema, SELECT on the secure view, all granted to
+the share. No table appears, because the share holds a grant on the view, not a copy of the rows.</div>
+      </div>
+      <div class="step">
+        <p><strong>Suspend and price it.</strong> Suspend LEARN_WH. The warehouse part of tonight is in the budget box above; the AI function is billed "based on the number of tokens processed", in AI credits, and shows up as its own line.</p>
+        <div class="prompt-box good"><span class="label">★ Shown, run it in your trial worksheet · step 4</span>ALTER WAREHOUSE LEARN_WH SUSPEND;</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ The capstone that leaks</span>GRANT SELECT ON TABLE ANALYTICS.SALES.REVIEWS TO SHARE SUPPLIER_REVIEWS;
+-- raw review text, every product, and any column added to the table later</div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>After the course</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Price your own day.</strong> Open the custom plan in the credits half, set your real warehouses' sizes, auto-suspend and cluster limits, and compare with your last month's metering history.</li>
+      <li><strong>Find your anti-lever.</strong> List every user who holds ACCOUNTADMIN. For each, name the one job that needs it; anything else is c03.</li>
+      <li><strong>Break it on purpose.</strong> Pick one case in the roles table and write down which break button you expect to flip it. Click it and check.</li>
+      <li><strong>Re-verify before you present.</strong> Prices, the Gen2 default and the AI function names move fast. Re-read the Consumption Table and the Cortex AI Functions page before you quote them.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and builder session 8 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="2">
+      <p class="qtext">1 · On the constructed day, which change saves the most against the 600-second default with nothing else changed?</p>
+      <button class="qopt" type="button">A · Auto-suspend 0, so warehouses never pay a restart minimum</button>
+      <button class="qopt" type="button">B · Size the batch warehouse up to 4X-Large</button>
+      <button class="qopt" type="button">C · Auto-suspend 60 seconds: 16.972 credits become 13.073</button>
+      <button class="qopt" type="button">D · Bill per hour instead of per second</button>
+      <p class="qwhy">Never suspending costs 145.386 credits and 4X-Large puts TRANSFORM_WH alone at 14.116. Hourly billing is a break button, not a choice, and it raises every rung.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">2 · You switch on "Break: ignore inheritance". Why do cases fail?</p>
+      <button class="qopt" type="button">A · Users then hold only the privileges granted directly to their own roles, not those of roles granted to them</button>
+      <button class="qopt" type="button">B · Ownership stops counting</button>
+      <button class="qopt" type="button">C · Warehouses stop needing USAGE</button>
+      <button class="qopt" type="button">D · Secondary roles start creating objects</button>
+      <p class="qwhy">A role gets the privileges of every role granted to it. Without that, ben's SYSADMIN no longer reaches the roles beneath it (SUPPLIER_SHARE_ADMIN's CREATE SHARE among them), TRANSFORMER no longer reaches ANALYST's grants, and 5 of 38 cases fail.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">3 · Granting ACCOUNTADMIN to ava makes c03 pass. What else does the bench show?</p>
+      <button class="qopt" type="button">A · Nothing else changes</button>
+      <button class="qopt" type="button">B · She can now create tables in any schema with her primary role ANALYST</button>
+      <button class="qopt" type="button">C · Her privileges drop because ACCOUNTADMIN is not a superuser</button>
+      <button class="qopt" type="button">D · Her reach goes from 7 privileges to 45, and 7 of her cases flip</button>
+      <p class="qwhy">The anti-lever counts what she gained. c06 stays denied because CREATE uses the primary role only, so B is wrong too.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Sizes, per-second billing, 60-second minimum, auto-suspend</span><span class="note">Overview of warehouses; Understanding compute cost; CREATE WAREHOUSE, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Multi-cluster billing and the two scaling policies</span><span class="note">Multi-cluster warehouses, docs.snowflake.com, read 7 December 2026; timings modelled and labelled</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Cloud services 10% adjustment; MAX_CONCURRENCY_LEVEL 8</span><span class="note">Understanding compute cost; Parameters, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Role inheritance, USAGE chain, ownership, secondary roles, future grants, managed access, database roles</span><span class="note">Overview of Access Control; Access control privileges; Secondary roles; Future grants; Managed access schemas, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">AI_SUMMARIZE_AGG, AI privileges, token billing</span><span class="note">Snowflake Cortex AI Functions; Privileges and model access; Cost considerations for AI Functions, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Shares, secure views, same-region direct shares</span><span class="note">About Secure Data Sharing, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">3.00 USD per Enterprise credit, Gen2 1.35 times on AWS</span><span class="note">Snowflake Service Consumption Table, effective 3 December 2026, read 7 December 2026; re-verify before delivery</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">The Quillbank day, the 38 cases and every bench number</span><span class="note">Constructed inputs; computed by the two engines, checked against their Python twins</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Builder session 8 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Auto-suspend</b><span>600 to 60 s: 16.972 to 13.073 credits. Never: 145.386.</span></div>
+      <div class="cheat-item"><b>Size</b><span>Bigger is cheaper only while the work parallelises. 3XL 382 s, 4XL 337 s, credits nearly double.</span></div>
+      <div class="cheat-item"><b>Multi-cluster</b><span>Dashboard wait to zero for more credits. Economy trades a little wait for fewer starts.</span></div>
+      <div class="cheat-item"><b>Access</b><span>Object privilege + USAGE on database and schema + warehouse USAGE, through the role graph.</span></div>
+      <div class="cheat-item"><b>CREATE</b><span>Primary role only. Secondary roles read, they do not create.</span></div>
+      <div class="cheat-item"><b>Sharing</b><span>Secure view, grants to a share, same region. No rows copied.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>That is the builder track. Take the two engines back to work: one warehouse your team argues about, one access request nobody can explain. If you have not done the leader track, session 6, AI on governed data, puts cost, access, sharing and AI on one scorecard you can defend in a budget meeting.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Builder session 8 of 8 · learn-snowflake-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="b7-snowpark-python-and-notebooks.html">← Prev: Snowpark Python and Notebooks</a> &nbsp;·&nbsp; <a href="../index.html">Course home</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/snowflake-credits.js?v=1"></script>
+<script src="../assets/snowflake-credits-data.js?v=1"></script>
+<script src="../assets/snowflake-roles.js?v=1"></script>
+<script src="../assets/snowflake-roles-data.js?v=1"></script>
+<script src="../assets/snowflake-bench.js?v=1"></script>
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>

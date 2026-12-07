@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- social:start -->
+<meta name="description" content="Leader session 1 of 6. What Snowflake is to a data team: storage, compute and cloud services as three separate layers, the account, database and schema containers, the editions, the three clouds it runs on, and the three lines of the bill.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Learn with Phoebe">
+<meta property="og:title" content="What Snowflake is to a data team - learn snowflake with phoebe">
+<meta property="og:description" content="Leader session 1 of 6. One copy of the data, many warehouses that read it, and a bill in credits. An Enterprise credit is 3.00 USD on demand in AWS US East; re-verify before delivery.">
+<meta property="og:url" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/courses/a1-what-snowflake-is-to-a-data-team.html">
+<meta property="og:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="What Snowflake is to a data team - learn snowflake with phoebe">
+<meta name="twitter:description" content="Leader session 1 of 6. Three layers, the container tree, the editions and the three lines of the bill.">
+<meta name="twitter:image" content="https://phoebefu6.github.io/learn-snowflake-with-phoebe/assets/og-cover.png">
+<!-- social:end -->
+<title>Leader session 1 · What Snowflake is to a data team - learn snowflake with phoebe</title>
+<link rel="stylesheet" href="../assets/style.css?v=1">
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="wrap">
+    <span class="crumb"><a href="../index.html">learn-snowflake-with-phoebe</a> / Leader session 1 of 6</span>
+    <button class="btn" id="toggle-all" type="button">Expand all</button>
+    <button class="btn primary" id="zoom-toggle" type="button">Projector zoom: off</button>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">Learn Snowflake with Phoebe · Leader track · Session 1 of 6</div>
+    <h1>What Snowflake is to a <span class="accent">data team</span></h1>
+    <p class="sub">A data leader does not need the whole product catalogue. They need one picture: a single copy of the data in storage, any number of virtual warehouses that read it and bill only while they run, and a cloud services layer that signs people in, plans queries and enforces who sees what. Tonight we draw that picture for Quillbank Outfitters, a constructed online outdoor-gear retailer, then name the containers every later session lives in, the editions that switch features on, and the three lines of the bill.</p>
+    <div class="chip-row">
+      <span class="chip level">🟢 Foundations</span>
+      <span class="chip audience">Data and AI leaders, managers, architects</span>
+      <span class="chip audience">No code, no account</span>
+      <span class="chip time">45 min</span>
+    </div>
+    <div class="agenda">
+      <span class="a1" style="flex:1">0-3 · Welcome</span>
+      <span class="a2" style="flex:4">3-18 · Layers, containers, editions, the bill</span>
+      <span class="a3" style="flex:5">18-40 · Build-along: Quillbank on one sheet</span>
+      <span class="a4" style="flex:1">40-45 · Q&amp;A</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="section" id="intro">
+    <div class="section-kicker">
+      <span class="klabel">Part 0</span>
+      <h2>Where we start</h2>
+    </div>
+    <p class="lede">Most Snowflake introductions open a worksheet and run a query. A data leader needs a different first sentence: Snowflake keeps one copy of your data in its own storage layer, lets you start as many independent compute clusters against it as you like, and bills those clusters in credits by the second while they run. Once that sentence is clear, the six leader sessions are details of it: the warehouse bill, roles and grants, protecting the data you keep, sharing without copying, and AI on governed data. The eight builder sessions do the same work by hand in a 30-day trial account. Every page runs on Quillbank Outfitters, a constructed online outdoor-gear retailer that moves orders, inventory and clickstream into Snowflake, shares weekly sell-through with its suppliers, and has a small AI team that wants product-review summaries. Quillbank and its numbers are constructed; the Snowflake facts are read at docs.snowflake.com on 7 December 2026.</p>
+
+    <div class="legend">
+      <span class="pill">🎫 Clear all three quiz questions to stamp your passport</span>
+      <span class="pill">Live = presented in the 45 minutes</span>
+      <span class="pill">Self-study = the full depth, after class</span>
+      <span class="pill">★ Build-along = you make the artifact</span>
+    </div>
+
+    <div class="callout win">
+      <p><strong>★ What you walk out with tonight.</strong> Quillbank's data platform, or yours, on one sheet: every database with who loads it, who reads it, which warehouse does the work and which edition feature it depends on, plus one sentence for every budget meeting: an X-Small warehouse costs 1 credit for each hour it runs, each size up doubles that, and an Enterprise credit is 3.00 USD on demand in AWS US East (Snowflake Service Consumption Table, read 7 December 2026; re-verify before delivery).</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-1">
+    <div class="section-kicker">
+      <span class="klabel">Part 1 · covers the three layers and the separation of storage and compute</span>
+      <h2>One copy of the data, many engines that read it</h2>
+      <span class="tag concept">6 min live</span>
+    </div>
+    <p class="lede">Snowflake describes its architecture as "a hybrid of traditional shared-disk and shared-nothing database architectures". In practice that means three layers. Database storage holds every table once, reorganised into Snowflake's "compressed, columnar format" and "automatically divided into micro-partitions". Compute is made of virtual warehouses, and "A virtual warehouse is a cluster of compute resources in Snowflake." Cloud services sits on top and handles, in Snowflake's list, "Security, authentication, and access control", "Query parsing and optimization" and "Metadata management". Current docs call the middle layer compute; older courses call it query processing.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 362" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three stacked layers for the constructed Quillbank Outfitters account. Top: cloud services, with sign-in and access control, the query optimizer, metadata, and infrastructure. Middle: four virtual warehouses, LOAD_WH X-Small at 1 credit an hour, TRANSFORM_WH Medium at 4, BI_WH Small at 2 per running cluster with 1 to 3 clusters, and DS_WH for Snowpark. Bottom: storage holding one copy of RAW, ANALYTICS and SHARED_SUPPLIERS. An arrow from every warehouse points down to the same storage.">
+        <defs>
+          <filter id="a1aSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a1aHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a1aAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a1aH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a1aL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a1aS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a1aA { font: 700 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #0A3A57; }
+          .a1aN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a1aH" x="40" y="26">QUILLBANK OUTFITTERS (CONSTRUCTED): THREE LAYERS, BILLED SEPARATELY</text>
+
+        <g filter="url(#a1aSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="40" width="800" height="76" rx="12" transform="rotate(-0.3 440 78)" fill="#EAF7FD"/>
+          <rect x="60" y="72" width="170" height="30" rx="8" transform="rotate(-1 145 87)" fill="#FFFFFF"/>
+          <rect x="250" y="72" width="170" height="30" rx="8" transform="rotate(0.8 335 87)" fill="#FFFFFF"/>
+          <rect x="440" y="72" width="170" height="30" rx="8" transform="rotate(-0.7 525 87)" fill="#FFFFFF"/>
+          <rect x="630" y="72" width="170" height="30" rx="8" transform="rotate(1 715 87)" fill="#FFFFFF"/>
+          <rect x="40" y="134" width="800" height="112" rx="12" transform="rotate(0.2 440 190)" fill="#FFFFFF"/>
+          <rect x="60" y="166" width="170" height="62" rx="8" transform="rotate(-1.2 145 197)" fill="#DDF3FC"/>
+          <rect x="250" y="166" width="170" height="62" rx="8" transform="rotate(0.9 335 197)" fill="#DDF3FC"/>
+          <rect x="440" y="166" width="170" height="62" rx="8" transform="rotate(-0.8 525 197)" fill="#29B5E8"/>
+          <rect x="630" y="166" width="170" height="62" rx="8" transform="rotate(1.1 715 197)" fill="#DDF3FC"/>
+          <path d="M145 232 L145 270" marker-end="url(#a1aAr)"/>
+          <path d="M335 232 L335 270" marker-end="url(#a1aAr)"/>
+          <path d="M525 232 L525 270" marker-end="url(#a1aAr)"/>
+          <path d="M715 232 L715 270" marker-end="url(#a1aAr)"/>
+          <rect x="40" y="274" width="800" height="56" rx="12" transform="rotate(-0.2 440 302)" fill="url(#a1aHc)"/>
+          <rect x="60" y="288" width="420" height="28" rx="8" transform="rotate(0.4 270 302)" fill="#FF9F36"/>
+        </g>
+
+        <text class="a1aA" x="56" y="60">CLOUD SERVICES</text>
+        <text class="a1aS" x="190" y="60">billed only above 10% of the day's warehouse credits</text>
+        <text class="a1aL" x="72" y="92">Sign-in and access</text>
+        <text class="a1aL" x="262" y="92">Query optimizer</text>
+        <text class="a1aL" x="452" y="92">Metadata</text>
+        <text class="a1aL" x="642" y="92">Infrastructure</text>
+        <text class="a1aA" x="56" y="154">COMPUTE: VIRTUAL WAREHOUSES</text>
+        <text class="a1aS" x="250" y="154">each one starts, bills and suspends on its own</text>
+        <text class="a1aL" x="72" y="190">LOAD_WH  X-Small</text>
+        <text class="a1aS" x="72" y="210">1 credit an hour</text>
+        <text class="a1aL" x="262" y="190">TRANSFORM_WH  Medium</text>
+        <text class="a1aS" x="262" y="210">4 credits an hour</text>
+        <text class="a1aL" x="452" y="190">BI_WH  Small, 1 to 3</text>
+        <text class="a1aL" x="452" y="210">2 per running cluster</text>
+        <text class="a1aL" x="642" y="190">DS_WH</text>
+        <text class="a1aS" x="642" y="210">Snowpark work</text>
+        <text class="a1aH" x="74" y="307">STORAGE: ONE COPY OF RAW, ANALYTICS, SHARED_SUPPLIERS</text>
+        <text class="a1aN" x="40" y="352">Four warehouses read the same tables; none of them holds the data, so any one can stop without touching it.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - storage is paid once; each warehouse is a separate meter that runs only while it works</figcaption>
+    </figure>
+
+    <details class="card" open>
+      <summary><span class="mode live">Live</span>Separating storage from compute changes three decisions<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>When storage and compute are one machine, the size of the machine is a capacity decision made once a year. In Snowflake they are separate, and three decisions change. First, <strong>who waits for whom</strong>: Quillbank's nightly transform runs on TRANSFORM_WH while the morning dashboards run on BI_WH, against the same tables, without competing for one machine. Second, <strong>what an idle hour costs</strong>: a warehouse that is suspended "does not use any credits", in the words of Understanding compute cost, so the cost of a quiet hour is a setting, not a given. Third, <strong>what gets sized</strong>: storage grows with the data and is billed by the bytes kept; compute is sized per workload and billed by the second. Session 2 turns those three into a bill.</p>
+        <p>The cloud services layer is the part leaders forget, because nobody starts it. It signs every user in, keeps the metadata that makes cloning and Time Travel cheap, plans every query, and checks every request against the role model of session 3. It is billed too, but only on days when its use passes 10% of the day's warehouse credits.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Micro-partitions, in one paragraph<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Every table is split automatically into micro-partitions, "contiguous units of storage" that each hold "between 50 MB and 500 MB of uncompressed data" (Micro-partitions and data clustering). Snowflake keeps metadata about the values in each one, which lets a query skip partitions that cannot match its filter. Nobody at Quillbank creates them or names them, and there is no index to maintain. Builder session 3 reads the "partitions scanned" and "partitions total" numbers in the query profile to see the skipping happen, and what a clustering key adds.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The dashboard that slowed down every night at two.</strong> A retailer runs its loads, its transforms and its dashboards on one compute cluster because that is how the old warehouse worked. Every night the transform job and the overnight dashboard refresh fight for the same machine, and the fix discussed for months is a bigger machine. On Snowflake the fix is a second warehouse: same data, separate meter. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-2">
+    <div class="section-kicker">
+      <span class="klabel">Part 2 · covers the container tree, the editions and the three clouds</span>
+      <h2>Account, database, schema, object</h2>
+      <span class="tag concept">5 min live</span>
+    </div>
+    <p class="lede">Every object in Snowflake lives in a container. The Overview of Access Control page puts it in four sentences: "The top-most container is the customer organization." Databases sit inside the account: "All databases for your Snowflake account are contained in the account object." Tables, views, stages and functions "are contained in a schema object". Quillbank has one account, <code>quillbank</code>, and the organization above it is the last time these pages mention the organization. Below the account sit three databases and five schemas, and every later session points at one of them.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 322" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The container tree of the constructed Quillbank account. The account quillbank holds three databases: RAW, ANALYTICS and SHARED_SUPPLIERS. RAW holds the schemas RAW.ORDERS, with the tables ORDERS, ORDER_LINES and CUSTOMERS whose EMAIL column is masked, and RAW.WEB with the VARIANT table EVENTS. ANALYTICS holds ANALYTICS.SALES with ORDERS, PRODUCTS and REVIEWS, and ANALYTICS.FINANCE, a managed access schema with ORDER_LINES, highlighted. SHARED_SUPPLIERS holds the secure view the suppliers read in session 5.">
+        <defs>
+          <filter id="a1bSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="12" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a1bHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a1bAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a1bH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a1bL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a1bS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a1bW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a1bN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a1bH" x="40" y="24">ONE ACCOUNT, THREE DATABASES, FIVE PLACES WHERE OBJECTS LIVE</text>
+
+        <g filter="url(#a1bSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="320" y="38" width="240" height="34" rx="8" transform="rotate(-0.5 440 55)" fill="#11567F" stroke="#11567F"/>
+          <path d="M440 74 L440 90 M162 90 L755 90 M162 90 L162 106 M479 90 L479 106 M755 90 L755 106"/>
+          <rect x="72" y="108" width="180" height="32" rx="8" transform="rotate(0.6 162 124)" fill="#29B5E8"/>
+          <rect x="389" y="108" width="180" height="32" rx="8" transform="rotate(-0.6 479 124)" fill="#29B5E8"/>
+          <rect x="660" y="108" width="190" height="32" rx="8" transform="rotate(0.5 755 124)" fill="#29B5E8"/>
+          <path d="M162 142 L162 156 M99 156 L245 156 M99 156 L99 172 M245 156 L245 172"/>
+          <path d="M479 142 L479 156 M391 156 L562 156 M391 156 L391 172 M562 156 L562 172"/>
+          <path d="M755 142 L755 172"/>
+          <rect x="24" y="174" width="150" height="30" rx="7" transform="rotate(-1 99 189)" fill="#FFFFFF"/>
+          <rect x="190" y="174" width="110" height="30" rx="7" transform="rotate(1.2 245 189)" fill="#FFFFFF"/>
+          <rect x="316" y="174" width="150" height="30" rx="7" transform="rotate(-0.8 391 189)" fill="#FFFFFF"/>
+          <rect x="482" y="174" width="160" height="30" rx="7" transform="rotate(0.9 562 189)" fill="#FF9F36"/>
+          <rect x="660" y="174" width="190" height="30" rx="7" transform="rotate(-0.7 755 189)" fill="#FFFFFF" stroke-dasharray="5 4"/>
+          <rect x="24" y="214" width="150" height="56" rx="6" fill="url(#a1bHc)" transform="rotate(0.5 99 242)"/>
+        </g>
+
+        <text class="a1bW" x="358" y="60">account quillbank</text>
+        <text class="a1bL" x="140" y="129">RAW</text>
+        <text class="a1bL" x="440" y="129">ANALYTICS</text>
+        <text class="a1bL" x="694" y="129">SHARED_SUPPLIERS</text>
+        <text class="a1bL" x="40" y="194">RAW.ORDERS</text>
+        <text class="a1bL" x="204" y="194">RAW.WEB</text>
+        <text class="a1bL" x="330" y="194">ANALYTICS.SALES</text>
+        <text class="a1bL" x="494" y="194">ANALYTICS.FINANCE</text>
+        <text class="a1bL" x="676" y="194">a secure view, session 5</text>
+        <text class="a1bS" x="194" y="226">EVENTS (VARIANT)</text>
+        <text class="a1bS" x="320" y="226">ORDERS, PRODUCTS,</text>
+        <text class="a1bS" x="320" y="241">REVIEWS</text>
+        <text class="a1bS" x="486" y="226">ORDER_LINES</text>
+        <text class="a1bS" x="486" y="241">managed access schema</text>
+        <text class="a1bS" x="664" y="226">what suppliers read</text>
+        <text class="a1bS" x="24" y="290">ORDERS, ORDER_LINES,</text>
+        <text class="a1bS" x="24" y="305">CUSTOMERS (masked)</text>
+        <text class="a1bN" x="194" y="296">Every table sits in a schema, every schema in a database, every database in the account.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange schema is the one where grant decisions are taken away from table owners, the subject of session 3</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>The editions, as they matter to a data team<span class="mini">3 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Snowflake sells four editions, and the edition decides which features exist in the account at all. The Snowflake editions page lists them in order: Standard, "our introductory level offering"; Enterprise, which adds features to Standard; Business Critical, "formerly known as Enterprise for Sensitive Data (ESD)"; and Virtual Private Snowflake, in "a completely separate Snowflake environment". The rows below are the ones Quillbank's later sessions depend on, read from the page's feature tables.</p>
+        <table class="clean">
+          <tr><th>Feature</th><th>Standard</th><th>Enterprise</th><th>Business Critical</th><th>Session</th></tr>
+          <tr><td>Time Travel up to 1 day, Fail-safe 7 days</td><td>yes</td><td>yes</td><td>yes</td><td>4</td></tr>
+          <tr><td>Time Travel up to 90 days</td><td>no</td><td>yes</td><td>yes</td><td>4</td></tr>
+          <tr><td>Multi-cluster warehouses</td><td>no</td><td>yes</td><td>yes</td><td>2</td></tr>
+          <tr><td>Masking policies and row access policies</td><td>no</td><td>yes</td><td>yes</td><td>4</td></tr>
+          <tr><td>Search optimization</td><td>no</td><td>yes</td><td>yes</td><td>builder 3</td></tr>
+          <tr><td>Private connectivity, Tri-Secret Secure</td><td>no</td><td>no</td><td>yes</td><td>not covered</td></tr>
+        </table>
+        <p>Quillbank needs Enterprise, for one reason a leader can say out loud: the customers' email column has to be masked, and masking policies are an Enterprise feature. Business Critical's row about PHI reads "Support for PHI data (in accordance with HIPAA and HITRUST CSF regulations)"; Quillbank holds none, and no edition makes a company compliant on its own.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode self">Self-study</span>Which cloud, which region<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>"A Snowflake account can be hosted on" Amazon Web Services, Google Cloud or Microsoft Azure, and "On each platform, Snowflake provides one or more regions where the account is provisioned" (Supported cloud platforms). Our reading of those two sentences, not a line Snowflake wrote: an account lives in one cloud and one region, and choosing them is a residency and egress decision made at sign-up. The clouds themselves, their identity systems and their storage, have their own pages: <a href="https://phoebefu6.github.io/learn-aws-with-phoebe/">Learn AWS with Phoebe ↗</a> for S3 and IAM, <a href="https://phoebefu6.github.io/learn-gcp-with-phoebe/">Learn GCP with Phoebe ↗</a> for Cloud Storage and IAM, and <a href="https://phoebefu6.github.io/learn-azure-with-phoebe/">Learn Azure with Phoebe ↗</a> for ADLS Gen2 and Entra ID. These pages speak Snowflake; where your files sit before loading is builder session 2, one line each.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The edition picked by the trial form.</strong> A team signs up for a trial, picks the cheapest edition on the form, and builds a proof of concept. Months later the security review asks for column masking, and the answer is not a setting: the feature is not in that edition. The edition was a feature decision made on day one by whoever filled in the form. The story is a constructed composite of a common pattern.</p>
+    </div>
+  </section>
+
+  <section class="section" id="part-3">
+    <div class="section-kicker">
+      <span class="klabel">Part 3 · covers the three lines of the bill and the Databricks question</span>
+      <h2>Three lines on the bill, and one honest comparison</h2>
+      <span class="tag concept">4 min live</span>
+    </div>
+    <p class="lede">Snowflake's own summary is short: "The billed cost of using compute resources is calculated by multiplying the number of consumed credits by the price of a credit" (Understanding overall cost). Storage and data transfer are the other two lines. A leader does not need the price list; they need to know which line a decision moves. Compute moves when someone picks a warehouse size or leaves one running. Storage moves when data, history or clones grow. Transfer moves only when data leaves the region.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 286" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three columns, the three lines of a Snowflake bill. Compute, highlighted, in credits: warehouses at credits per hour billed per second, a 60-second minimum on every start, serverless features, cloud services above 10 percent. Storage: the average bytes kept each day, 23 US dollars per terabyte per month on demand in AWS US East, including Time Travel and Fail-safe history. Data transfer: free within a region, 20 dollars per terabyte to another region on the same cloud, 90 dollars per terabyte to another cloud or the internet.">
+        <defs>
+          <filter id="a1cSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="19" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a1cHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a1cAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a1cH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a1cL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a1cS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a1cN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a1cH" x="40" y="26">THE THREE LINES OF A SNOWFLAKE BILL</text>
+
+        <g filter="url(#a1cSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="44" width="250" height="40" rx="10" transform="rotate(-0.8 165 64)" fill="#FF9F36"/>
+          <rect x="315" y="44" width="250" height="40" rx="10" transform="rotate(0.7 440 64)" fill="#29B5E8"/>
+          <rect x="590" y="44" width="250" height="40" rx="10" transform="rotate(-0.6 715 64)" fill="#29B5E8"/>
+          <rect x="40" y="94" width="250" height="138" rx="10" transform="rotate(0.4 165 163)" fill="#FFFFFF"/>
+          <rect x="315" y="94" width="250" height="138" rx="10" transform="rotate(-0.4 440 163)" fill="#FFFFFF"/>
+          <rect x="590" y="94" width="250" height="138" rx="10" transform="rotate(0.3 715 163)" fill="#FFFFFF"/>
+        </g>
+
+        <text class="a1cL" x="58" y="69">COMPUTE, in credits</text>
+        <text class="a1cL" x="333" y="69">STORAGE, per TB-month</text>
+        <text class="a1cL" x="608" y="69">DATA TRANSFER, per TB</text>
+        <text class="a1cS" x="56" y="120">warehouses: credits per hour,</text>
+        <text class="a1cS" x="56" y="136">billed by the second</text>
+        <text class="a1cS" x="56" y="160">a 60-second minimum on every start</text>
+        <text class="a1cS" x="56" y="184">serverless features (Snowpipe ...)</text>
+        <text class="a1cS" x="56" y="208">cloud services above 10% a day</text>
+        <text class="a1cS" x="331" y="120">average bytes kept each day</text>
+        <text class="a1cS" x="331" y="144">23 USD per TB-month on demand,</text>
+        <text class="a1cS" x="331" y="160">AWS US East</text>
+        <text class="a1cS" x="331" y="184">includes Time Travel and</text>
+        <text class="a1cS" x="331" y="200">Fail-safe history</text>
+        <text class="a1cS" x="606" y="120">same region: free</text>
+        <text class="a1cS" x="606" y="144">to another region, same cloud:</text>
+        <text class="a1cS" x="606" y="160">20 USD per TB</text>
+        <text class="a1cS" x="606" y="184">to another cloud or the internet:</text>
+        <text class="a1cS" x="606" y="200">90 USD per TB</text>
+        <text class="a1cN" x="40" y="262">Enterprise credit 3.00 USD on demand, AWS US East; Consumption Table, 7 December 2026; re-verify before delivery.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the orange line is the one a single setting can double, the subject of session 2</figcaption>
+    </figure>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Where the numbers come from<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>The Snowflake Service Consumption Table, effective 3 December 2026 and read on 7 December 2026, gives the on-demand price of a credit in AWS US East (Northern Virginia) as 2.00 USD on Standard, 3.00 USD on Enterprise, 4.00 USD on Business Critical and 6.00 USD on Virtual Private Snowflake. The same table lists storage at 23.00 USD per TB per month on demand in that region, and data egress at 20.00 USD per TB to another region on AWS and 90.00 USD per TB to another cloud or the internet. Other regions cost more: Frankfurt lists an Enterprise credit at 3.90 USD. Contracts differ from on-demand. The public pricing page refused our reader, so every price on these pages comes from the table: re-verify before delivery.</p>
+        <p>The warehouse rates are simpler: an X-Small is 1 credit an hour, and each size up doubles, to 512 at 6X-Large, on the standard first-generation (Gen1) warehouses. Session 2 adds the second generation, which new warehouses now get by default.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary><span class="mode live">Live</span>Snowflake or Databricks: teach the disagreement<span class="mini">2 min</span><span class="caret">▶</span></summary>
+      <div class="body">
+        <p>Every data leader is asked this, and there is no neutral answer to repeat. Snowflake's own framing, from its architecture page, is a managed service that keeps storage and compute separate and handles optimisation, metadata and access control for you. Databricks' framing starts from the lakehouse: open file and table formats in your own cloud storage, with Spark and its catalog on top; that side has its own pages, <a href="https://phoebefu6.github.io/learn-databricks-with-phoebe/">Learn Databricks with Phoebe ↗</a>. The honest disagreement is about where control sits: who owns the storage format, who tunes the engine, and how much the platform decides for you. Both vendors now read open table formats (Snowflake through Iceberg tables, which these pages only name), so "open versus closed" is a weaker argument than it was. Decide on your team's skills, your workloads and your governance model, and be wary of any comparison that declares a winner without naming the workload.</p>
+      </div>
+    </details>
+
+    <div class="callout example">
+      <span class="ex-pill">Real world</span>
+      <p><strong>The estimate that priced storage and forgot the clock.</strong> A team sizes its Snowflake move by terabytes: a few TB at 23 USD a month looks like nothing. Then the first month's bill arrives, and most of it is warehouse credits from a warehouse that never suspended overnight. The storage estimate was right; it measured the wrong line. The scenario is constructed; the prices are the Consumption Table figures above.</p>
+    </div>
+  </section>
+
+  <section class="section" id="demo-1">
+    <div class="section-kicker">
+      <span class="klabel">Build-along</span>
+      <h2>Quillbank's platform on one sheet</h2>
+      <span class="tag demo">★ 22 min · everyone builds</span>
+    </div>
+    <p class="lede">No account and no SQL. A sheet of paper, the three layers from Part 1, the containers from Part 2 and the bill from Part 3. You draw one row per database: who loads it, who reads it, which warehouse does the work, and which edition feature the row depends on. Quillbank's rows are the worked example; they are constructed. Session 6 turns this sheet into a scorecard for cost, access, sharing and AI.</p>
+
+    <figure class="zoomable">
+      <svg viewBox="0 0 880 262" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A hand-drawn worksheet with five columns: database, who loads it, who reads it, warehouse, edition feature. Three rows for the constructed Quillbank. RAW: loaded by LOADER, read by TRANSFORMER, on LOAD_WH X-Small, Time Travel 1 day. ANALYTICS: loaded by TRANSFORMER, read by ANALYST and FINANCE, on BI_WH Small 1 to 3 clusters, which needs Enterprise multi-cluster, highlighted. SHARED_SUPPLIERS: loaded by TRANSFORMER, read by suppliers through a share, on the suppliers' own warehouse, Secure Data Sharing.">
+        <defs>
+          <filter id="a1dSk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="23" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <pattern id="a1dHc" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-38)"><line x1="0" y1="0" x2="0" y2="7" stroke="#11567F" stroke-width="1" opacity=".5"/></pattern>
+          <marker id="a1dAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#10222E" stroke-width="1.6" stroke-linecap="round"/></marker>
+        </defs>
+        <style>
+          .a1dH { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a1dL { font: 600 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #10222E; }
+          .a1dS { font: 400 11px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+          .a1dW { font: 800 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #FFFFFF; }
+          .a1dN { font: 400 12px Inter, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #4B5E6B; }
+        </style>
+
+        <text class="a1dH" x="40" y="26">QUILLBANK ON ONE SHEET (CONSTRUCTED ROWS)</text>
+
+        <g filter="url(#a1dSk)" fill="none" stroke="#10222E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="40" y="40" width="800" height="32" rx="8" transform="rotate(-0.2 440 56)" fill="#11567F" stroke="#11567F"/>
+          <rect x="40" y="80" width="800" height="40" rx="6" transform="rotate(0.2 440 100)" fill="#FFFFFF"/>
+          <rect x="40" y="128" width="800" height="40" rx="6" transform="rotate(-0.2 440 148)" fill="#FFFFFF"/>
+          <rect x="40" y="176" width="800" height="40" rx="6" transform="rotate(0.2 440 196)" fill="#FFFFFF"/>
+          <rect x="676" y="134" width="156" height="28" rx="6" transform="rotate(-1.5 754 148)" fill="#FF9F36"/>
+        </g>
+
+        <text class="a1dW" x="52" y="61">Database</text>
+        <text class="a1dW" x="210" y="61">Who loads</text>
+        <text class="a1dW" x="362" y="61">Who reads</text>
+        <text class="a1dW" x="526" y="61">Warehouse</text>
+        <text class="a1dW" x="684" y="61">Edition feature</text>
+        <text class="a1dL" x="52" y="105">RAW</text>
+        <text class="a1dS" x="210" y="105">LOADER (ben)</text>
+        <text class="a1dS" x="362" y="105">TRANSFORMER</text>
+        <text class="a1dS" x="526" y="105">LOAD_WH, X-Small</text>
+        <text class="a1dS" x="684" y="105">Time Travel 1 day</text>
+        <text class="a1dL" x="52" y="153">ANALYTICS</text>
+        <text class="a1dS" x="210" y="153">TRANSFORMER</text>
+        <text class="a1dS" x="362" y="153">ANALYST, FINANCE</text>
+        <text class="a1dS" x="526" y="153">BI_WH, Small x1-3</text>
+        <text class="a1dL" x="686" y="153">multi-cluster: Ent.</text>
+        <text class="a1dL" x="52" y="201">SHARED_SUPPLIERS</text>
+        <text class="a1dS" x="210" y="201">TRANSFORMER</text>
+        <text class="a1dS" x="362" y="201">suppliers, via share</text>
+        <text class="a1dS" x="526" y="201">the supplier's own</text>
+        <text class="a1dS" x="684" y="201">Secure Data Sharing</text>
+        <text class="a1dN" x="40" y="244">One row per database; the orange cell is the row that decides the edition.</text>
+      </svg>
+      <figcaption>🔍 Click to zoom - the rows are constructed for Quillbank; the five columns are the part to copy</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step">
+        <p><strong>List the databases.</strong> One row each. If you do not know how your company splits them, start with the three most teams converge on: raw data as it lands, modelled data people query, and anything you share outside. Write "unknown, ask the platform team" where you are guessing.</p>
+        <div class="prompt-box good"><span class="label">★ Quillbank's three databases</span>RAW               orders, order lines, customers, clickstream as they land
+ANALYTICS         modelled sales and finance tables people query
+SHARED_SUPPLIERS  the weekly sell-through view suppliers read</div>
+      </div>
+      <div class="step">
+        <p><strong>Name who loads and who reads.</strong> Use the job, not the person, because session 3 turns each job into a role. A database that "everyone" reads is a finding: write it down and circle it.</p>
+        <div class="prompt-box good"><span class="label">★ A finished row, in words</span>Database:  ANALYTICS
+Loads it:  TRANSFORMER (the nightly transform job, run by ben)
+Reads it:  ANALYST (ava), FINANCE_ANALYST (dee), DATA_SCIENTIST (chen)
+Note:      ANALYTICS.FINANCE is a managed access schema; only its owner grants on it</div>
+      </div>
+      <div class="step">
+        <p><strong>Give each row a warehouse.</strong> One warehouse per kind of work is a sane default: loading, transforming, dashboards, data science. Each one starts, bills and suspends on its own, which is the whole point of Part 1.</p>
+        <div class="prompt-box good"><span class="label">★ Quillbank's warehouses (constructed sizes)</span>LOAD_WH       X-Small     1 credit an hour while running
+TRANSFORM_WH  Medium      4 credits an hour while running
+BI_WH         Small, 1-3  2 credits an hour per running cluster
+DS_WH         Snowpark work, sized in builder session 7</div>
+      </div>
+      <div class="step">
+        <p><strong>Mark the edition each row depends on.</strong> Go back to the editions table in Part 2. One row needing a feature is enough to set the edition for the account.</p>
+        <div class="prompt-box good"><span class="label">★ The finding on Quillbank's sheet</span>ANALYTICS needs multi-cluster for BI_WH          -> Enterprise
+RAW.ORDERS.CUSTOMERS needs EMAIL masked            -> Enterprise
+Decision: Enterprise, at 3.00 USD per credit on demand in AWS US East
+(Service Consumption Table, read 7 December 2026; re-verify before delivery)</div>
+      </div>
+      <div class="step">
+        <p><strong>Write the one sentence.</strong> In your own sizes or tonight's: what one hour of your busiest warehouse costs, and what it costs if it never suspends. Session 2 checks the sentence against a whole constructed day.</p>
+        <div class="prompt-box good"><span class="label">★ The sentence, with tonight's numbers</span>TRANSFORM_WH (Medium) is 4 credits an hour while it runs: 12.00 USD on Enterprise.
+Left running all day: 96 credits, 288.00 USD (derived: 4 x 24 x 3.00).</div>
+      </div>
+    </div>
+
+    <div class="prompt-box bad"><span class="label">✗ The sheet that becomes a bill nobody can explain</span>one warehouse for loading, transforming and dashboards
+size it Large so nobody complains
+pick the edition later</div>
+
+    <div class="callout tip">
+      <p><strong>Ask "which warehouse?" before "which size?".</strong> When someone proposes a new workload, the first question is whether it shares a warehouse with something else, because that decides who waits for whom and whose meter it runs on. The size comes second, and session 2 shows why it is the cheaper decision to change.</p>
+    </div>
+  </section>
+
+  <section class="section" id="exercise">
+    <div class="section-kicker">
+      <span class="klabel">Homework</span>
+      <h2>Before session 2</h2>
+      <span class="tag exercise">30 min</span>
+    </div>
+    <ol>
+      <li><strong>Find your edition and region.</strong> Ask whoever administers Snowflake which edition, cloud and region your account runs on. If you have no account, write the edition your one-sheet decided.</li>
+      <li><strong>Count your warehouses.</strong> Ask for the list of warehouses, their sizes and their auto-suspend settings. Note any that share loading, transforming and dashboards.</li>
+      <li><strong>Find last month's split.</strong> Ask what share of last month's Snowflake bill was compute, storage and data transfer. You now have the number session 2 starts from.</li>
+      <li><strong>Bring the sheet.</strong> Session 2 prices a whole constructed day for Quillbank's warehouses, then lets you break the billing rules on purpose.</li>
+    </ol>
+  </section>
+
+  <section class="section" id="quiz">
+    <div class="section-kicker">
+      <span class="klabel">Check yourself</span>
+      <h2>Three questions</h2>
+    </div>
+    <p>Clear all three and leader session 1 gets stamped in your passport.</p>
+
+    <div class="quiz-q" data-answer="1">
+      <p class="qtext">1 · Quillbank's transform job and its dashboards slow each other down every night. In Snowflake terms, what is the first fix to consider?</p>
+      <button class="qopt" type="button">A · Copy the tables into a second database for the dashboards</button>
+      <button class="qopt" type="button">B · Run them on two separate warehouses: same data, separate compute and separate meters</button>
+      <button class="qopt" type="button">C · Move to a bigger edition</button>
+      <button class="qopt" type="button">D · Add more storage</button>
+      <p class="qwhy">Storage and compute are separate layers, so two warehouses read one copy of the data without competing for one machine. Copying data adds storage and a sync problem; the edition and the storage do not decide who waits for whom.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="3">
+      <p class="qtext">2 · Where does the table <code>ANALYTICS.FINANCE.ORDER_LINES</code> live?</p>
+      <button class="qopt" type="button">A · Directly in the account</button>
+      <button class="qopt" type="button">B · In a warehouse called FINANCE</button>
+      <button class="qopt" type="button">C · In the organization, shared by every account</button>
+      <button class="qopt" type="button">D · In the schema FINANCE, inside the database ANALYTICS, inside the account</button>
+      <p class="qwhy">Tables, views, stages and functions "are contained in a schema object", schemas sit in databases, and databases in the account. Warehouses are compute; they hold no tables.</p>
+    </div>
+
+    <div class="quiz-q" data-answer="0">
+      <p class="qtext">3 · Quillbank must mask the <code>EMAIL</code> column of <code>CUSTOMERS</code> and run BI_WH as a multi-cluster warehouse. Which is the lowest edition that has both?</p>
+      <button class="qopt" type="button">A · Enterprise</button>
+      <button class="qopt" type="button">B · Standard</button>
+      <button class="qopt" type="button">C · Business Critical only</button>
+      <button class="qopt" type="button">D · Virtual Private Snowflake only</button>
+      <p class="qwhy">The Snowflake editions page lists column-level security with masking policies and multi-cluster virtual warehouses from Enterprise up. Business Critical adds private connectivity and Tri-Secret Secure, which Quillbank does not need for these two rows.</p>
+    </div>
+
+    <p class="quiz-score"></p>
+  </section>
+
+  <section class="section" id="official">
+    <div class="section-kicker">
+      <span class="klabel">Sources covered</span>
+      <h2>What this session teaches, and where it came from</h2>
+    </div>
+    <div class="covered">
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The three layers, micro-partitions, the columnar format</span><span class="note">Key concepts and architecture; Micro-partitions and data clustering, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Organization, account, database, schema</span><span class="note">Overview of Access Control, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">The editions and their feature rows</span><span class="note">Snowflake editions, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">AWS, Google Cloud, Azure and regions</span><span class="note">Supported cloud platforms, docs.snowflake.com, read 7 December 2026; "one cloud and one region per account" is our reading</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Credit, storage and transfer prices</span><span class="note">Snowflake Service Consumption Table, effective 3 December 2026, snowflake.com, read 7 December 2026; re-verify before delivery</span></div>
+      <div class="covered-row"><span class="status pill solid">✓</span><span class="name">Compute, suspended warehouses and the cloud services 10% line</span><span class="note">Understanding compute cost; Understanding overall cost, docs.snowflake.com, read 7 December 2026</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Snowflake or Databricks</span><span class="note">Snowflake's framing read at source; the comparison is ours and names no winner</span></div>
+      <div class="covered-row"><span class="status pill light">◐</span><span class="name">Quillbank Outfitters and the three real-world stories</span><span class="note">Constructed: a fictional retailer and composites of common patterns</span></div>
+    </div>
+    <p class="mono" style="margin-top:14px">Every fact on this page, and its verification tier, is recorded in the course's source map.</p>
+  </section>
+
+  <section class="cheat" id="cheatsheet">
+    <h3>Leader session 1 cheat sheet <span>· pin this</span></h3>
+    <div class="grid-2">
+      <div class="cheat-item"><b>Three layers</b><span>Storage keeps one copy; warehouses compute; cloud services signs in, plans and checks access.</span></div>
+      <div class="cheat-item"><b>A warehouse</b><span>"A cluster of compute resources". Starts, bills and suspends on its own.</span></div>
+      <div class="cheat-item"><b>The containers</b><span>Account, database, schema, object. Quillbank: RAW, ANALYTICS, SHARED_SUPPLIERS.</span></div>
+      <div class="cheat-item"><b>The edition</b><span>Masking, row access, multi-cluster and 90-day Time Travel start at Enterprise.</span></div>
+      <div class="cheat-item"><b>The bill</b><span>Compute in credits, storage per TB-month, transfer per TB out of the region.</span></div>
+      <div class="cheat-item"><b>The sentence</b><span>X-Small is 1 credit an hour, each size doubles; Enterprise credit 3.00 USD, AWS US East. Re-verify.</span></div>
+    </div>
+  </section>
+
+  <div class="callout next">
+    <span class="nx-pill">Next session</span>
+    <p>The orange line gets real. Session 2 prices a whole constructed Quillbank day: what auto-suspend saves, what the 60-second minimum costs, when a bigger warehouse is cheaper and when it is not, and what a multi-cluster warehouse buys for the Monday-morning dashboards.</p>
+  </div>
+
+  <footer class="pagefoot">
+    <span>Leader session 1 of 6 · learn-snowflake-with-phoebe · by Phoebe Fu &nbsp;·&nbsp; 📚 <a href="https://phoebefu6.github.io/learn-with-phoebe/">Learn with Phoebe ↗</a></span>
+    <span><a href="../index.html">← Course home</a> &nbsp;·&nbsp; <a href="a2-warehouses-and-the-credit-bill.html">Next: Warehouses and the credit bill →</a></span>
+  </footer>
+
+</main>
+
+<script src="../assets/app.js?v=1"></script>
+</body>
+</html>

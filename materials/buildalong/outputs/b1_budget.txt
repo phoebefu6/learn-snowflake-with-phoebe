@@ -1,0 +1,11 @@
+trial balance USD 400.0 at 3.0 USD per credit = 133.3 credits
+one XS warehouse running a full hour = 1 credit; an XS left on for 30 days = 720 credits
+b1 about 0.266 credits
+b2 about 0.344 credits
+b3 about 0.489 credits
+b4 about 0.141 credits
+b5 about 0.344 credits
+b6 about 0.198 credits
+b7 about 0.178 credits
+b8 about 0.163 credits
+all eight builder sessions about 2.122 credits = 6.37 USD
