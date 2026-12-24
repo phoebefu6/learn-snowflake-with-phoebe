@@ -103,7 +103,7 @@ outline says otherwise, and ends by suspending it.
   deprecated by the end of 2026"; teach AI_COMPLETE and the AI_ functions.
 - Things the map marks R must NOT be stated as Snowflake's words.
 - SnowPro Core: the current exam is COF-C03 (domains in map section 3). Never COF-C02 as current.
-- NEVER "draw" or "draws". NEVER the bullet "✗" in prose lists (only the `prompt-box bad`
+- Describe chance in plain words. NEVER the bullet "✗" in prose lists (only the `prompt-box bad`
   label pattern). No Chinese terms.
 - Seams: link, never teach (map section 1 URLs). RBAC/ABAC theory -> learn-data-access-control;
   dimensional modelling -> learn-data-warehouse; SQL language -> learn-sql; dbt -> learn-analytics-
@@ -176,7 +176,7 @@ b8-the-credits-and-roles-bench.html "The credits and roles bench".
 
 ## Before you report
 
-For each page: grep it for "-", "-", "this course", "draw", "Snowflake Intelligence" not inside
+For each page: grep it for "-", "-", "this course", "Snowflake Intelligence" not inside
 "(formerly Snowflake Intelligence)", "COF-C02", "20 seconds"; count `<details` vs `</details>`,
 `<section` vs `</section>`, `<figure` vs `</figure>`, `<svg` vs `</svg>`, `<text` vs `</text>`,
 `<div` vs `</div>`; check no #29B5E8 or #1A8CBF is a text `fill` in your figure `<style>`. Fix before
